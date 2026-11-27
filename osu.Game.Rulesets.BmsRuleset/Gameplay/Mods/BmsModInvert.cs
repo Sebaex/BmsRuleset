@@ -71,6 +71,7 @@ public class BmsModInvert : Mod, IApplicableAfterBeatmapConversion, IHasSeed
                 {
                     Beatmap = bmsBeatmap,
                     StartTime = source.StartTime,
+                    Tick = source.Tick,
                     Duration = duration,
                     Column = source.Column,
                     SourceChannel = source.SourceChannel,
@@ -88,6 +89,7 @@ public class BmsModInvert : Mod, IApplicableAfterBeatmapConversion, IHasSeed
             {
                 Beatmap = bmsBeatmap,
                 StartTime = last.StartTime,
+                Tick = last.Tick,
                 Column = last.Column,
                 SourceChannel = last.SourceChannel,
                 SampleKey = last.SampleKey,

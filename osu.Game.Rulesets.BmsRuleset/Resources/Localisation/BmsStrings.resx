@@ -241,6 +241,7 @@
   <data name="mod_background_keysound" xml:space="preserve"><value>Play all keysounds automatically with the song.</value></data>
   <data name="mod_branch_replay" xml:space="preserve"><value>Stores BMS random/switch branch decisions for replay playback.</value></data>
   <data name="mod_constant" xml:space="preserve"><value>Disables BPM-based scroll speed changes.</value></data>
+  <data name="mod_extra_mode" xml:space="preserve"><value>Adds notes using unused resources from the chart.</value></data>
   <data name="mod_hide_scratch" xml:space="preserve"><value>Remove scratch notes and scratch columns.</value></data>
   <data name="mod_invert" xml:space="preserve"><value>Converts each note except the last in each lane into a hold note that ends shortly before the next note.</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>Permutes lane columns. Set a custom lane order or let it generate a random permutation.</value></data>
@@ -260,6 +261,12 @@
   <data name="song_progress_colour" xml:space="preserve"><value>Indicator colour</value></data>
   <data name="song_progress_colour_description" xml:space="preserve"><value>Colour of the glowing song progress indicator.</value></data>
   <data name="include_scratch" xml:space="preserve"><value>Include Scratch</value></data>
+  <data name="include_scratch_extra_description" xml:space="preserve"><value>Whether Extra Mode may place added notes in scratch lanes.</value></data>
+  <data name="extra_mode_level" xml:space="preserve"><value>Density Level</value></data>
+  <data name="extra_mode_level_description" xml:space="preserve"><value>Select automatic or fixed density for the notes added by Extra Mode.</value></data>
+  <data name="extra_mode_level_auto" xml:space="preserve"><value>Auto</value></data>
+  <data name="extra_mode_level_1" xml:space="preserve"><value>Level 1</value></data>
+  <data name="extra_mode_level_2" xml:space="preserve"><value>Level 2</value></data>
   <data name="include_scratch_shuffle_description" xml:space="preserve"><value>Whether to include scratch lanes in the shuffle.</value></data>
   <data name="include_scratch_rotation_description" xml:space="preserve"><value>Whether to include scratch lanes in the rotation.</value></data>
   <data name="seed" xml:space="preserve"><value>Seed</value></data>

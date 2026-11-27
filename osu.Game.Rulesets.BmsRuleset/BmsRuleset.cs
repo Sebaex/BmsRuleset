@@ -200,6 +200,7 @@ public partial class BmsRuleset : Ruleset
             new BmsModChargeNote(),
             new BmsModHellChargeNote(),
             new BmsModBackgroundKeysound(),
+            new BmsModExtraMode(),
         ],
         ModType.System =>
         [

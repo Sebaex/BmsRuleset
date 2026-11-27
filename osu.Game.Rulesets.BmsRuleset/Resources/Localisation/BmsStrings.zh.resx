@@ -262,6 +262,12 @@
   <data name="song_progress_colour" xml:space="preserve"><value>指示块颜色</value></data>
   <data name="song_progress_colour_description" xml:space="preserve"><value>发光歌曲进度指示块的颜色。</value></data>
   <data name="include_scratch" xml:space="preserve"><value>包含皿</value></data>
+  <data name="include_scratch_extra_description" xml:space="preserve"><value>是否允许 Extra Mode 将新增音符放置在皿轨。</value></data>
+  <data name="extra_mode_level" xml:space="preserve"><value>密度等级</value></data>
+  <data name="extra_mode_level_description" xml:space="preserve"><value>选择 Extra Mode 新增音符的自动或固定密度。</value></data>
+  <data name="extra_mode_level_auto" xml:space="preserve"><value>自动</value></data>
+  <data name="extra_mode_level_1" xml:space="preserve"><value>等级 1</value></data>
+  <data name="extra_mode_level_2" xml:space="preserve"><value>等级 2</value></data>
   <data name="include_scratch_shuffle_description" xml:space="preserve"><value>是否将皿轨包含在随机排列中。</value></data>
   <data name="include_scratch_rotation_description" xml:space="preserve"><value>是否将皿轨包含在旋转中。</value></data>
   <data name="seed" xml:space="preserve"><value>随机种子</value></data>

@@ -11,6 +11,8 @@ public class BmsHitObject : HitObject
 
     public int Column { get; set; }
 
+    public long Tick { get; set; }
+
     public ushort SourceChannel { get; set; }
 
     public ushort? SampleKey { get; set; }
@@ -60,6 +62,7 @@ public class BmsHitObject : HitObject
     protected virtual void CopyTo(BmsHitObject target)
     {
         target.StartTime = StartTime;
+        target.Tick = Tick;
         target.Column = Column;
         target.SourceChannel = SourceChannel;
         target.SampleKey = SampleKey;

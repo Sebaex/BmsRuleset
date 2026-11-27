@@ -264,6 +264,18 @@ public static class BmsStrings
 
     public static LocalisableString IncludeScratch => get("include_scratch");
 
+    public static LocalisableString IncludeScratchExtraDescription => get("include_scratch_extra_description");
+
+    public static LocalisableString ExtraModeLevel => get("extra_mode_level");
+
+    public static LocalisableString ExtraModeLevelDescription => get("extra_mode_level_description");
+
+    public static LocalisableString ExtraModeLevelAuto => get("extra_mode_level_auto");
+
+    public static LocalisableString ExtraModeLevel1 => get("extra_mode_level_1");
+
+    public static LocalisableString ExtraModeLevel2 => get("extra_mode_level_2");
+
     public static LocalisableString IncludeScratchShuffleDescription => get("include_scratch_shuffle_description");
 
     public static LocalisableString IncludeScratchRotationDescription => get("include_scratch_rotation_description");
@@ -787,6 +799,8 @@ public static class BmsStrings
     public static LocalisableString ModBranchReplay => get("mod_branch_replay");
 
     public static LocalisableString ModConstant => get("mod_constant");
+
+    public static LocalisableString ModExtraMode => get("mod_extra_mode");
 
     public static LocalisableString ModHideScratch => get("mod_hide_scratch");
 

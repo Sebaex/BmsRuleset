@@ -27,5 +27,7 @@ public static class BmsIcons
 
     public static IconUsage BranchReplay => get(0xE007);
 
+    public static IconUsage ExtraMode => get(0xE009);
+
     private static IconUsage get(int codepoint) => new((char)codepoint, font_name);
 }

@@ -1,6 +1,6 @@
 # BMS icon font generator
 
-Generates the monochrome 64×64 glyphs used by `BmsIcons`, including the complete set of nine current icons.
+Generates the monochrome 64×64 glyphs used by `BmsIcons`, including the complete set of ten current icons.
 
 [Back to development guide](../../docs/development.md#mod-icons)
 
@@ -12,7 +12,7 @@ From the repository root:
 dotnet run --project scripts/bms-icon-font-generator/BmsIconFontGenerator.csproj -- osu.Game.Rulesets.BmsRuleset/Resources/Fonts/bmsIcons_0.png osu.Game.Rulesets.BmsRuleset/Resources/Fonts/bmsIcons.fnt
 ```
 
-The outputs are a horizontal RGBA sprite sheet and BMFont binary v3 metadata. Each glyph occupies a 64×64 cell; the nine current glyphs produce a 576×64 page. Visible pixels are white, with antialiased alpha; the game supplies the display colour.
+The outputs are a horizontal RGBA sprite sheet and BMFont binary v3 metadata. Each glyph occupies a 64×64 cell; the ten current glyphs produce a 640×64 page. Visible pixels are white, with antialiased alpha; the game supplies the display colour.
 
 ## Integration
 
@@ -37,6 +37,7 @@ No Good, No Great, and No Bad share a segmented judgement arc. No Good expands t
 | U+E006 | No Mine |
 | U+E007 | Branch Replay |
 | U+E008 | No Bad |
+| U+E009 | Extra Mode |
 
 ## Verification
 

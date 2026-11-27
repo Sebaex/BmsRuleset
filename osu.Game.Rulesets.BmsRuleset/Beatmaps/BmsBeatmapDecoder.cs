@@ -57,6 +57,7 @@ public class BmsBeatmapDecoder(Func<int, int>? randomValueSelector = null, BmsRe
         hitObject.Beatmap = beatmap;
 
         hitObject.StartTime = parsedObject.StartTime;
+        hitObject.Tick = parsedObject.Tick;
         hitObject.Column = parsedObject.Column;
         hitObject.SourceChannel = parsedObject.SourceChannel;
         hitObject.SampleKey = parsedObject.SampleKey;

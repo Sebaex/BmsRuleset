@@ -20,6 +20,7 @@ Action<float, float>[] glyphs =
     drawNoMine,
     drawBranchReplay,
     drawNoBad,
+    drawExtraMode,
 ];
 
 width = glyphs.Length * glyph_size;
@@ -126,6 +127,17 @@ void drawBranchReplay(float cx, float cy)
 }
 
 void drawNoBad(float cx, float cy) => drawJudgementArc(cx, cy, removeGreat: false, removeGood: false, removeBad: true);
+
+void drawExtraMode(float cx, float cy)
+{
+    // The foreground note anchors the glyph while the smaller notes and plus communicate added chart content.
+    drawRoundedBar(cx - 21, cy + 6, 26, 11, 2);
+    drawRoundedBar(cx - 10, cy - 5, 22, 9, 2);
+    drawRoundedBar(cx, cy - 14, 18, 7, 2);
+
+    drawLine(cx + 21, cy - 22, cx + 21, cy - 10, 4);
+    drawLine(cx + 15, cy - 16, cx + 27, cy - 16, 4);
+}
 
 void drawJudgementArc(float cx, float cy, bool removeGreat, bool removeGood, bool removeBad = false)
 {
