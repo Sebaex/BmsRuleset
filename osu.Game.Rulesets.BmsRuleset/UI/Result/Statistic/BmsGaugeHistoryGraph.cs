@@ -9,6 +9,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Layout;
 using osu.Game.Beatmaps;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
@@ -41,8 +42,26 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
     private IReadOnlyList<float> stageBoundaries = [];
     private double? finalHealth;
     private BmsGaugeType? finalGaugeType;
+    private BmsGaugeType? selectedGaugeType;
     private Drawable? graph;
     private Drawable? legend;
+
+    internal BmsGaugeType? SelectedGaugeType => selectedGaugeType;
+
+    internal double? SelectedGaugeFinalHealth
+    {
+        get
+        {
+            if (series is not { Count: > 1 } || selectedGauge is not { } gauge)
+                return finalHealth;
+
+            return gauge.Points.Count > 0 ? gauge.Points[^1].Health : null;
+        }
+    }
+
+    internal bool? SelectedGaugePassed => selectedGauge?.Passed;
+
+    private GaugeSeries? selectedGauge => series?.FirstOrDefault(gauge => gauge.Type == selectedGaugeType);
 
     internal BmsGaugeHistoryGraph(IReadOnlyList<GaugeSeries> series, IReadOnlyList<float> stageBoundaries)
     {
@@ -96,6 +115,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         finalHealth = newFinalHealth;
         score = newScore;
         finalGaugeType = newFinalGaugeType;
+        selectedGaugeType = newSeries.FirstOrDefault(gauge => gauge.IsFinalUsedGauge)?.Type ?? newSeries.FirstOrDefault()?.Type;
         if (LoadState >= LoadState.Ready)
             rebuild();
     }
@@ -103,6 +123,11 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
     private void rebuild()
     {
         var currentSeries = series ?? throw new InvalidOperationException("Gauge data has not been initialised.");
+        selectedGaugeType ??= currentSeries.FirstOrDefault(gauge => gauge.IsFinalUsedGauge)?.Type ?? currentSeries.FirstOrDefault()?.Type;
+        var selectedGauge = this.selectedGauge ?? currentSeries.FirstOrDefault();
+        var selectedFinalHealth = SelectedGaugeFinalHealth;
+        var selectedFinalGaugeType = currentSeries.Count > 1 ? selectedGauge?.Type : finalGaugeType;
+        var selectedGaugePassed = selectedGauge?.Passed ?? false;
         var height = graph?.Height ?? graph_height;
         InternalChild = new FillFlowContainer
         {
@@ -112,11 +137,39 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
             Spacing = new Vector2(0, 8),
             Children =
             [
-                graph = createGraph(currentSeries),
-                legend = createLegend(currentSeries, finalHealth),
+                graph = createGraph(currentSeries, selectedGauge),
+                legend = createLegend(currentSeries, selectedFinalHealth, selectedFinalGaugeType, selectedGauge?.Colour ?? Color4.White, selectedGaugePassed),
             ],
         };
         graph.Height = height;
+    }
+
+    internal void SelectNextGauge()
+    {
+        var currentSeries = series;
+        if (currentSeries == null || currentSeries.Count < 2)
+            return;
+
+        var currentIndex = -1;
+        for (var i = 0; i < currentSeries.Count; i++)
+        {
+            if (currentSeries[i].Type == selectedGaugeType)
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        selectedGaugeType = currentSeries[(currentIndex + 1 + currentSeries.Count) % currentSeries.Count].Type;
+        if (LoadState >= LoadState.Ready)
+            rebuild();
+    }
+
+    private void selectGauge(BmsGaugeType gaugeType)
+    {
+        selectedGaugeType = gaugeType;
+        if (LoadState >= LoadState.Ready)
+            rebuild();
     }
 
     void IBmsResultStatistic.FitSummaryToHeight(float height)
@@ -334,6 +387,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
             failurePoint = points[^1];
 
         return new GaugeSeries(
+            type,
             formatGaugeName(type),
             colourFor(type),
             points,
@@ -344,7 +398,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
             [points]);
     }
 
-    private Drawable createGraph(IReadOnlyList<GaugeSeries> series)
+    private Drawable createGraph(IReadOnlyList<GaugeSeries> series, GaugeSeries? selectedGauge)
     {
         var plotBackground = new Box
         {
@@ -368,7 +422,11 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         g.Add(dataLayer);
         dataLayer.OnLoadComplete += _ => dataLayer.FadeIn(450, Easing.OutQuint);
 
-        foreach (var gauge in series)
+        var visibleSeries = series.Count > 1 && selectedGauge != null
+            ? new[] { selectedGauge with { IsFinalUsedGauge = true, LineRadius = final_line_radius, LineAlpha = 1 } }
+            : series;
+
+        foreach (var gauge in visibleSeries)
         {
             foreach (var segment in gauge.Segments)
             {
@@ -389,6 +447,19 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         foreach (var boundary in stageBoundaries)
             g.Add(createStageBoundary(boundary));
 
+        if (series.Count > 1)
+        {
+            return new OsuClickableContainer
+            {
+                RelativeSizeAxes = Axes.X,
+                Height = graph_height,
+                Padding = new MarginPadding { Left = 28, Right = 7, Vertical = 7 },
+                Action = SelectNextGauge,
+                Child = g,
+                Name = "Gauge history selector",
+            };
+        }
+
         return new Container
         {
             RelativeSizeAxes = Axes.X,
@@ -398,12 +469,18 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         };
     }
 
-    private static Drawable createFinalHealthDisplay(ScoreInfo? score, double health, BmsGaugeType? gaugeType)
+    private static Drawable createFinalHealthDisplay(ScoreInfo? score, double health, BmsGaugeType? gaugeType, Color4 gaugeColour, bool gaugePassed,
+                                                     bool hasMultipleGauges)
     {
         var displayedHealth = Math.Truncate(Math.Clamp(health, 0, 1) * 1000 + 1e-9) / 1000;
-        var textColour = gaugeType is BmsGaugeType.Class or BmsGaugeType.ExClass or BmsGaugeType.ExHardClass
-            ? BmsResultColours.ClassClearTypeColor(gaugeType.Value)
-            : BmsResultColours.ClearTypeColor(score);
+        Color4 textColour;
+
+        if (hasMultipleGauges)
+            textColour = gaugePassed ? gaugeColour : new Color4(233, 47, 10, 255);
+        else if (gaugeType is BmsGaugeType.Class or BmsGaugeType.ExClass or BmsGaugeType.ExHardClass)
+            textColour = BmsResultColours.ClassClearTypeColor(gaugeType.Value);
+        else
+            textColour = BmsResultColours.ClearTypeColor(score);
 
         return new OsuSpriteText
         {
@@ -476,7 +553,8 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         };
     }
 
-    private Drawable createLegend(IReadOnlyList<GaugeSeries> series, double? finalHealth)
+    private Drawable createLegend(IReadOnlyList<GaugeSeries> series, double? finalHealth, BmsGaugeType? selectedFinalGaugeType, Color4 selectedGaugeColour,
+                                  bool selectedGaugePassed)
     {
         var legendItems = new FillFlowContainer
         {
@@ -484,7 +562,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
             AutoSizeAxes = Axes.Y,
             Direction = FillDirection.Full,
             Spacing = new Vector2(12, 6),
-            Children = series.Select(createLegendItem).ToArray(),
+            Children = series.Select(gauge => createLegendItem(gauge, series.Count > 1 && gauge.Type == selectedGaugeType)).ToArray(),
         };
 
         if (finalHealth is not { } health)
@@ -496,34 +574,51 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         {
             RelativeSizeAxes = Axes.X,
             AutoSizeAxes = Axes.Y,
-            Children = [legendItems, createFinalHealthDisplay(score, health, finalGaugeType)],
+            Children = [legendItems, createFinalHealthDisplay(score, health, selectedFinalGaugeType, selectedGaugeColour, selectedGaugePassed, series.Count > 1)],
         };
     }
 
-    private Drawable createLegendItem(GaugeSeries gauge) => new FillFlowContainer
+    private Drawable createLegendItem(GaugeSeries gauge, bool selected)
     {
-        AutoSizeAxes = Axes.Both,
-        Direction = FillDirection.Horizontal,
-        Spacing = new Vector2(5, 0),
-        Alpha = gauge.LineAlpha,
-        Children =
-        [
-            new Circle
+        var content = new FillFlowContainer
+        {
+            AutoSizeAxes = Axes.Both,
+            Direction = FillDirection.Horizontal,
+            Spacing = new Vector2(5, 0),
+            Alpha = series?.Count == 1 ? gauge.LineAlpha : selected ? 1 : secondary_line_alpha,
+            Children =
+            [
+                new Circle
+                {
+                    Anchor = Anchor.CentreLeft,
+                    Origin = Anchor.CentreLeft,
+                    Size = new Vector2(8),
+                    Colour = gauge.Colour,
+                },
+                new OsuSpriteText
+                {
+                    Anchor = Anchor.CentreLeft,
+                    Origin = Anchor.CentreLeft,
+                    Text = gauge.Name,
+                    Colour = selected ? gauge.Colour : Color4.White,
+                    Font = OsuFont.GetFont(size: 24, weight: FontWeight.SemiBold),
+                },
+            ],
+        };
+
+        if (series?.Count > 1)
+        {
+            return new OsuClickableContainer
             {
-                Anchor = Anchor.CentreLeft,
-                Origin = Anchor.CentreLeft,
-                Size = new Vector2(8),
-                Colour = gauge.Colour,
-            },
-            new OsuSpriteText
-            {
-                Anchor = Anchor.CentreLeft,
-                Origin = Anchor.CentreLeft,
-                Text = gauge.Name,
-                Font = OsuFont.GetFont(size: 24, weight: FontWeight.SemiBold),
-            },
-        ],
-    };
+                AutoSizeAxes = Axes.Both,
+                Action = () => selectGauge(gauge.Type),
+                Child = content,
+                Name = $"{gauge.Name} gauge selector",
+            };
+        }
+
+        return content;
+    }
 
     private Drawable createHorizontalLine(float y, string label) => new Container
     {
@@ -598,6 +693,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
             failurePoint = points[^1];
 
         return new GaugeSeries(
+            type,
             formatGaugeName(type),
             colourFor(type),
             points,
@@ -679,6 +775,7 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
     };
 
     internal sealed record GaugeSeries(
+        BmsGaugeType Type,
         string Name,
         Color4 Colour,
         IReadOnlyList<GaugePoint> Points,
@@ -686,7 +783,10 @@ public sealed partial class BmsGaugeHistoryGraph : CompositeDrawable, IBmsResult
         bool IsFinalUsedGauge,
         float LineRadius,
         float LineAlpha,
-        IReadOnlyList<IReadOnlyList<GaugePoint>> Segments);
+        IReadOnlyList<IReadOnlyList<GaugePoint>> Segments)
+    {
+        internal bool Passed => FailurePoint == null;
+    }
 
     internal readonly record struct GaugePoint(float Time, float Health);
 

@@ -67,6 +67,58 @@ public class BmsGaugeHistoryGraphTest
     }
 
     [Test]
+    public void TestAutoGaugeGraphCyclesFromFinalGaugeAndWrapsWithEachGaugeResult()
+    {
+        var beatmap = createBeatmap();
+        var gas = new BmsModGaugeAutoShift { GasMode = { Value = BmsGasLowerLimit.Normal } };
+        var score = new ScoreInfo { Mods = [gas, new BmsModHardGauge()] };
+        BmsGaugeHistoryEvent[] history =
+        [
+            new BmsGaugeHistoryEvent(0, BmsGaugeType.Hazard,
+            [
+                new BmsGaugeStateSnapshot(BmsGaugeType.Hazard, 1, false),
+                new BmsGaugeStateSnapshot(BmsGaugeType.ExHard, 1, false),
+                new BmsGaugeStateSnapshot(BmsGaugeType.Hard, 1, false),
+                new BmsGaugeStateSnapshot(BmsGaugeType.Normal, 0.2, false),
+            ]),
+            new BmsGaugeHistoryEvent(2000, BmsGaugeType.Hard,
+            [
+                new BmsGaugeStateSnapshot(BmsGaugeType.Hazard, 0, true),
+                new BmsGaugeStateSnapshot(BmsGaugeType.ExHard, 0, true),
+                new BmsGaugeStateSnapshot(BmsGaugeType.Hard, 0.25, false),
+                new BmsGaugeStateSnapshot(BmsGaugeType.Normal, 0.7, false),
+            ]),
+        ];
+        var series = BmsGaugeHistoryGraph.CreateSeries(score, beatmap, [], history);
+        var graph = new BmsGaugeHistoryGraph(series, []);
+        graph.SetData(series, [], 0.25, score, BmsGaugeType.Hard);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.SelectedGaugeType, Is.EqualTo(BmsGaugeType.Hard));
+            Assert.That(graph.SelectedGaugeFinalHealth, Is.EqualTo(0.25));
+            Assert.That(graph.SelectedGaugePassed, Is.True);
+        });
+
+        graph.SelectNextGauge();
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.SelectedGaugeType, Is.EqualTo(BmsGaugeType.Normal));
+            Assert.That(graph.SelectedGaugeFinalHealth, Is.EqualTo(0.7));
+            Assert.That(graph.SelectedGaugePassed, Is.False);
+        });
+
+        graph.SelectNextGauge();
+        graph.SelectNextGauge();
+        graph.SelectNextGauge();
+        Assert.That(graph.SelectedGaugeType, Is.EqualTo(BmsGaugeType.Hazard));
+        graph.SelectNextGauge();
+        Assert.That(graph.SelectedGaugeType, Is.EqualTo(BmsGaugeType.ExHard));
+        graph.SelectNextGauge();
+        Assert.That(graph.SelectedGaugeType, Is.EqualTo(BmsGaugeType.Hard));
+    }
+
+    [Test]
     public void TestAutoGaugeUsesPersistedGaugeHistoryWhenHitEventsUnderReportDamage()
     {
         var score = new ScoreInfo
