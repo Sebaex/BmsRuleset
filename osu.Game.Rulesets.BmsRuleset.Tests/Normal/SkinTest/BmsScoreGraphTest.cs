@@ -2,6 +2,8 @@ using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Graphics;
 using osu.Framework.Testing;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Configuration;
+using osu.Game.Rulesets.BmsRuleset.Localisation;
 using osu.Game.Rulesets.BmsRuleset.UI.HudComponents;
 using osu.Game.Skinning;
 using osuTK;
@@ -58,6 +60,37 @@ public class BmsScoreGraphTest
             Assert.That(restored.ShowScoreDifference.Value, Is.True);
             Assert.That(restored.ShowJudgementComparison.Value, Is.False);
             Assert.That(restored.Height, Is.EqualTo(98));
+        });
+    }
+
+    [Test]
+    public void TestTargetModesCalculateExpectedScores()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.NextRank, 1300, 2000, 0.9), Is.EqualTo(1334));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.RankB, 1300, 2000, 0.9), Is.EqualTo(1112));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.RankA, 1300, 2000, 0.9), Is.EqualTo(1334));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.RankAa, 1300, 2000, 0.9), Is.EqualTo(1556));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.RankAaa, 1300, 2000, 0.9), Is.EqualTo(1778));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.RankS, 1300, 2000, 0.9), Is.EqualTo(2000));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.CustomPercentage, 1300, 2000, 0.9), Is.EqualTo(1800));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.CustomPercentage, 1300, 2001, 0.9), Is.EqualTo(1801));
+            Assert.That(BmsScoreGraph.CalculateTargetScore(BmsScoreGraphTargetMode.CustomPercentage, 1300, 2000, 1.5), Is.EqualTo(2000));
+        });
+    }
+
+    [Test]
+    public void TestTargetLabelsMatchSelectedModes()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(BmsScoreGraph.CalculateTargetLabel(BmsScoreGraphTargetMode.RankS, 1300, 2000, 0.9),
+                Is.EqualTo(BmsStrings.ScoreGraphTarget("S")));
+            Assert.That(BmsScoreGraph.CalculateTargetLabel(BmsScoreGraphTargetMode.RankB, 1300, 2000, 0.9),
+                Is.EqualTo(BmsStrings.ScoreGraphTarget("B")));
+            Assert.That(BmsScoreGraph.CalculateTargetLabel(BmsScoreGraphTargetMode.CustomPercentage, 1300, 2000, 0.9),
+                Is.EqualTo(BmsStrings.ScoreGraphTargetCustomPercentageLabel(90)));
         });
     }
 

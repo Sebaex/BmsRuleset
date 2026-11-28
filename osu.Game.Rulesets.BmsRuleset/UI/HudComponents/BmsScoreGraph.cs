@@ -14,6 +14,7 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Overlays.Settings;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Configuration;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Judgement;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Replays;
@@ -123,11 +124,12 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     private readonly Dictionary<HitResult, JudgementCountTexts> judgementCountTexts = [];
 
     private BmsScoreProcessor? scoreProcessor;
+    private readonly Bindable<BmsScoreGraphTargetMode> targetMode = new(BmsScoreGraphTargetMode.NextRank);
+    private readonly Bindable<double> customTargetPercentage = new(0.9);
     private int maximumExScore = 2000;
     private int totalScoringEvents = 1000;
     private int personalBestFinalScore = 1300;
     private int targetFinalScore = 1334;
-    private ScoreRank targetRank = ScoreRank.B;
     private int[] personalBestProgression = [];
     private readonly JudgementProgressCursor personalBestJudgementProgress = new();
     private readonly int[] displayedCurrentJudgementCounts = new int[displayed_judgements.Length];
@@ -245,7 +247,7 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
                         out personalBestScoreText,
                         out personalBestDifferenceText),
                     targetScoreRow = createScoreRow(
-                        BmsStrings.ScoreGraphTarget(BmsRankDisplay.GetRankLetter(targetRank)),
+                        CalculateTargetLabel(targetMode.Value, personalBestFinalScore, maximumExScore, customTargetPercentage.Value),
                         showDifference: true,
                         out var targetAccent,
                         out targetScoreText,
@@ -319,6 +321,9 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
             targetAccent.Colour = colour.NewValue;
         }, true);
 
+        targetMode.BindValueChanged(_ => updateTarget(), true);
+        customTargetPercentage.BindValueChanged(_ => updateTarget(), true);
+
         ShowBars.BindValueChanged(change => updateSectionVisibility(ShowBars, change.NewValue), true);
         ShowScoreDifference.BindValueChanged(change => updateSectionVisibility(ShowScoreDifference, change.NewValue), true);
         ShowJudgementComparison.BindValueChanged(change => updateSectionVisibility(ShowJudgementComparison, change.NewValue), true);
@@ -328,8 +333,15 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     }
 
     [BackgroundDependencyLoader]
-    private void load()
+    private void load(BmsRulesetConfigManager? config)
     {
+        config ??= BmsRulesetRuntime.ConfigManager;
+        config?.BindWith(BmsRulesetSetting.ScoreGraphTargetMode, targetMode);
+        config?.BindWith(BmsRulesetSetting.ScoreGraphCustomTargetPercentage, customTargetPercentage);
+
+        if (targetMode.Value == BmsScoreGraphTargetMode.PersonalBest)
+            targetMode.Value = BmsScoreGraphTargetMode.NextRank;
+
         scoreProcessor = gameplayState?.ScoreProcessor as BmsScoreProcessor;
 
         if (scoreProcessor == null)
@@ -442,11 +454,45 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
 
     private void updateTarget()
     {
-        var personalBestRank = BmsExScore.RankFromScore(personalBestFinalScore, maximumExScore);
-        targetRank = BmsExScore.NextRank(personalBestRank);
-        targetFinalScore = BmsExScore.MinimumScoreForRank(targetRank, maximumExScore);
-        targetLabelText.Text = BmsStrings.ScoreGraphTarget(BmsRankDisplay.GetRankLetter(targetRank));
+        targetFinalScore = CalculateTargetScore(targetMode.Value, personalBestFinalScore, maximumExScore, customTargetPercentage.Value);
+        targetLabelText.Text = CalculateTargetLabel(targetMode.Value, personalBestFinalScore, maximumExScore, customTargetPercentage.Value);
     }
+
+    internal static int CalculateTargetScore(BmsScoreGraphTargetMode mode, int personalBestScore, int maximumScore, double customPercentage) => mode switch
+    {
+        BmsScoreGraphTargetMode.PersonalBest => personalBestScore,
+        BmsScoreGraphTargetMode.NextRank => BmsExScore.MinimumScoreForRank(
+            BmsExScore.NextRank(BmsExScore.RankFromScore(personalBestScore, maximumScore)), maximumScore),
+        BmsScoreGraphTargetMode.CustomPercentage => CalculateCustomTargetScore(maximumScore, customPercentage),
+        _ => BmsExScore.MinimumScoreForRank(rankForTargetMode(mode), maximumScore),
+    };
+
+    internal static LocalisableString CalculateTargetLabel(BmsScoreGraphTargetMode mode, int personalBestScore, int maximumScore, double customPercentage) => mode switch
+    {
+        BmsScoreGraphTargetMode.CustomPercentage =>
+            BmsStrings.ScoreGraphTargetCustomPercentageLabel((int)Math.Round(customPercentage * 100)),
+        _ => BmsStrings.ScoreGraphTarget(BmsRankDisplay.GetRankLetter(targetRankForMode(mode, personalBestScore, maximumScore))),
+    };
+
+    internal static int CalculateCustomTargetScore(int maximumScore, double percentage) =>
+        (int)Math.Ceiling(maximumScore * Math.Clamp(percentage, 0, 1));
+
+    private static ScoreRank targetRankForMode(BmsScoreGraphTargetMode mode, int personalBestScore, int maximumScore) => mode switch
+    {
+        BmsScoreGraphTargetMode.PersonalBest => BmsExScore.RankFromScore(personalBestScore, maximumScore),
+        BmsScoreGraphTargetMode.NextRank => BmsExScore.NextRank(BmsExScore.RankFromScore(personalBestScore, maximumScore)),
+        _ => rankForTargetMode(mode),
+    };
+
+    private static ScoreRank rankForTargetMode(BmsScoreGraphTargetMode mode) => mode switch
+    {
+        BmsScoreGraphTargetMode.RankB => ScoreRank.C,
+        BmsScoreGraphTargetMode.RankA => ScoreRank.B,
+        BmsScoreGraphTargetMode.RankAa => ScoreRank.A,
+        BmsScoreGraphTargetMode.RankAaa => ScoreRank.S,
+        BmsScoreGraphTargetMode.RankS => ScoreRank.X,
+        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, null),
+    };
 
     private void updateSectionVisibility(BindableBool changedSetting, bool isVisible)
     {

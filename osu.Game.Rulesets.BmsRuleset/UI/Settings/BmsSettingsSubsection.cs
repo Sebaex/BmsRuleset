@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
@@ -35,6 +36,8 @@ public partial class BmsSettingsSubsection(BmsRuleset ruleset) : RulesetSettings
     private OverlayColourProvider colourProvider = new(OverlayColourScheme.Purple);
 
     private BmsFileImporter? bmsImporter;
+    private Bindable<BmsScoreGraphTargetMode>? scoreGraphTargetMode;
+    private SettingsItemV2? customTargetPercentageItem;
 
     [Resolved(CanBeNull = true)]
     private RealmAccess? realm { get; set; }
@@ -70,10 +73,13 @@ public partial class BmsSettingsSubsection(BmsRuleset ruleset) : RulesetSettings
 
     protected override void Dispose(bool isDisposing)
     {
-        base.Dispose(isDisposing);
+        if (scoreGraphTargetMode != null)
+            scoreGraphTargetMode.ValueChanged -= scoreGraphTargetModeChanged;
 
         if (bmsImporter != null && game != null)
             game.UnregisterImportHandler(bmsImporter);
+
+        base.Dispose(isDisposing);
     }
 
     #endregion
@@ -114,6 +120,22 @@ public partial class BmsSettingsSubsection(BmsRuleset ruleset) : RulesetSettings
         var bindable9KDp = manager.GetBindable<bool>(BmsRulesetSetting.ShowPms9KDouble);
         var useDedicatedPreviewAudio = manager.GetBindable<bool>(BmsRulesetSetting.UseDedicatedPreviewAudio);
         var softConstant = manager.GetBindable<bool>(BmsRulesetSetting.SoftConstant);
+        var targetMode = manager.GetBindable<BmsScoreGraphTargetMode>(BmsRulesetSetting.ScoreGraphTargetMode);
+        if (targetMode.Value == BmsScoreGraphTargetMode.PersonalBest)
+            targetMode.Value = BmsScoreGraphTargetMode.NextRank;
+
+        scoreGraphTargetMode = targetMode;
+        customTargetPercentageItem = new SettingsItemV2(new FormSliderBar<double>
+        {
+            Caption = BmsStrings.ScoreGraphCustomTargetPercentage,
+            HintText = BmsStrings.ScoreGraphCustomTargetPercentageDescription,
+            Current = manager.GetBindable<double>(BmsRulesetSetting.ScoreGraphCustomTargetPercentage),
+            DisplayAsPercentage = true,
+        })
+        {
+            CanBeShown = { Value = targetMode.Value == BmsScoreGraphTargetMode.CustomPercentage },
+        };
+        targetMode.BindValueChanged(scoreGraphTargetModeChanged);
 
         bindable5K.BindValueChanged(_ => onLayoutSettingChanged());
         bindable7K.BindValueChanged(_ => onLayoutSettingChanged());
@@ -137,6 +159,14 @@ public partial class BmsSettingsSubsection(BmsRuleset ruleset) : RulesetSettings
                 Caption = BmsStrings.ReferenceBpm,
                 Current = manager.GetBindable<BmsReferenceBpmMode>(BmsRulesetSetting.ReferenceBpmMode),
             }),
+            new SettingsItemV2(new FormEnumDropdown<BmsScoreGraphTargetMode>
+            {
+                Items = Enum.GetValues<BmsScoreGraphTargetMode>().Where(mode => mode != BmsScoreGraphTargetMode.PersonalBest),
+                Caption = BmsStrings.ScoreGraphTargetMode,
+                HintText = BmsStrings.ScoreGraphTargetModeDescription,
+                Current = targetMode,
+            }),
+            customTargetPercentageItem!,
             new SettingsItemV2(new FormEnumDropdown<BmsJudgementAlgorithm>
             {
                 Caption = BmsStrings.JudgementAlgorithm,
@@ -276,6 +306,12 @@ public partial class BmsSettingsSubsection(BmsRuleset ruleset) : RulesetSettings
                 ],
             },
         ];
+    }
+
+    private void scoreGraphTargetModeChanged(ValueChangedEvent<BmsScoreGraphTargetMode> change)
+    {
+        if (customTargetPercentageItem != null)
+            customTargetPercentageItem.CanBeShown.Value = change.NewValue == BmsScoreGraphTargetMode.CustomPercentage;
     }
 
     private sealed partial class BeatmapManagementSettings : SettingsSubsection

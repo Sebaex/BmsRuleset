@@ -308,6 +308,20 @@
   <data name="score_graph_personal_best" xml:space="preserve"><value>个人最好</value></data>
   <data name="score_graph_personal_best_short" xml:space="preserve"><value>最好</value></data>
   <data name="score_graph_target" xml:space="preserve"><value>目标 {0}</value></data>
+  <data name="score_graph_target_personal_best" xml:space="preserve"><value>个人最好成绩</value></data>
+  <data name="score_graph_target_next_rank" xml:space="preserve"><value>个人最好成绩的下一个等级</value></data>
+  <data name="score_graph_target_rank_c" xml:space="preserve"><value>C 级</value></data>
+  <data name="score_graph_target_rank_b" xml:space="preserve"><value>B 级</value></data>
+  <data name="score_graph_target_rank_a" xml:space="preserve"><value>A 级</value></data>
+  <data name="score_graph_target_rank_aa" xml:space="preserve"><value>AA 级</value></data>
+  <data name="score_graph_target_rank_aaa" xml:space="preserve"><value>AAA 级</value></data>
+  <data name="score_graph_target_rank_s" xml:space="preserve"><value>S 级</value></data>
+  <data name="score_graph_target_custom_percentage" xml:space="preserve"><value>自定义准确率</value></data>
+  <data name="score_graph_target_mode" xml:space="preserve"><value>成绩图表目标</value></data>
+  <data name="score_graph_target_mode_description" xml:space="preserve"><value>选择成绩图表显示的目标。</value></data>
+  <data name="score_graph_custom_target_percentage" xml:space="preserve"><value>自定义目标准确率</value></data>
+  <data name="score_graph_custom_target_percentage_description" xml:space="preserve"><value>成绩图表目标设为“自定义准确率”时使用的准确率。</value></data>
+  <data name="score_graph_target_custom_percentage_label" xml:space="preserve"><value>目标：{0}%</value></data>
   <data name="score_graph_ex_score" xml:space="preserve"><value>{0:D4}</value></data>
   <data name="score_graph_difference" xml:space="preserve"><value>{0:+0000;-0000;+0000}</value></data>
   <data name="score_graph_current_colour" xml:space="preserve"><value>当前成绩颜色</value></data>

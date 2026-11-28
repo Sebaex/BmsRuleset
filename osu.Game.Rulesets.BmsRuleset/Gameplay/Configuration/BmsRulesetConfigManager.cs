@@ -21,6 +21,8 @@ public class BmsRulesetConfigManager(SettingsStore? settings, RulesetInfo rulese
         SetDefault(BmsRulesetSetting.LastImportPath, "C:\\");
         SetDefault(BmsRulesetSetting.ScrollSpeed, DEFAULT_SCROLL_SPEED, 1.0, MAX_SCROLL_SPEED, 0.1);
         SetDefault(BmsRulesetSetting.ReferenceBpmMode, BmsReferenceBpmMode.MainBpm);
+        SetDefault(BmsRulesetSetting.ScoreGraphTargetMode, BmsScoreGraphTargetMode.NextRank);
+        SetDefault(BmsRulesetSetting.ScoreGraphCustomTargetPercentage, 0.9, 0, 1, 0.01);
         SetDefault(BmsRulesetSetting.SoftConstant, false);
         SetDefault(BmsRulesetSetting.SoftConstantFadeIn, 0.0, -1000.0, 1000.0, 1.0);
         SetDefault(BmsRulesetSetting.JudgementAlgorithm, BmsJudgementAlgorithm.Combo);
@@ -70,4 +72,6 @@ public enum BmsRulesetSetting
     SoftConstant,
     SoftConstantFadeIn,
     DefaultScratchPosition,
+    ScoreGraphTargetMode,
+    ScoreGraphCustomTargetPercentage,
 }

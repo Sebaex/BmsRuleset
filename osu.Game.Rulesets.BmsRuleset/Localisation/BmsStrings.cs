@@ -356,6 +356,34 @@ public static class BmsStrings
 
     public static LocalisableString ScoreGraphTarget(string rank) => get("score_graph_target", rank);
 
+    public static LocalisableString ScoreGraphTargetPersonalBest => get("score_graph_target_personal_best");
+
+    public static LocalisableString ScoreGraphTargetNextRank => get("score_graph_target_next_rank");
+
+    public static LocalisableString ScoreGraphTargetRankC => get("score_graph_target_rank_c");
+
+    public static LocalisableString ScoreGraphTargetRankB => get("score_graph_target_rank_b");
+
+    public static LocalisableString ScoreGraphTargetRankA => get("score_graph_target_rank_a");
+
+    public static LocalisableString ScoreGraphTargetRankAa => get("score_graph_target_rank_aa");
+
+    public static LocalisableString ScoreGraphTargetRankAaa => get("score_graph_target_rank_aaa");
+
+    public static LocalisableString ScoreGraphTargetRankS => get("score_graph_target_rank_s");
+
+    public static LocalisableString ScoreGraphTargetCustomPercentage => get("score_graph_target_custom_percentage");
+
+    public static LocalisableString ScoreGraphTargetMode => get("score_graph_target_mode");
+
+    public static LocalisableString ScoreGraphTargetModeDescription => get("score_graph_target_mode_description");
+
+    public static LocalisableString ScoreGraphCustomTargetPercentage => get("score_graph_custom_target_percentage");
+
+    public static LocalisableString ScoreGraphCustomTargetPercentageDescription => get("score_graph_custom_target_percentage_description");
+
+    public static LocalisableString ScoreGraphTargetCustomPercentageLabel(int percentage) => get("score_graph_target_custom_percentage_label", percentage);
+
     public static LocalisableString ScoreGraphExScore(int score) => get("score_graph_ex_score", score);
 
     public static LocalisableString ScoreGraphDifference(int difference) => get("score_graph_difference", difference);

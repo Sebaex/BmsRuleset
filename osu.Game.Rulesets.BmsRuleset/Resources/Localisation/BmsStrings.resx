@@ -307,6 +307,20 @@
   <data name="score_graph_personal_best" xml:space="preserve"><value>Personal best</value></data>
   <data name="score_graph_personal_best_short" xml:space="preserve"><value>Best</value></data>
   <data name="score_graph_target" xml:space="preserve"><value>Target {0}</value></data>
+  <data name="score_graph_target_personal_best" xml:space="preserve"><value>Personal best score</value></data>
+  <data name="score_graph_target_next_rank" xml:space="preserve"><value>Next rank above personal best</value></data>
+  <data name="score_graph_target_rank_c" xml:space="preserve"><value>Rank C</value></data>
+  <data name="score_graph_target_rank_b" xml:space="preserve"><value>Rank B</value></data>
+  <data name="score_graph_target_rank_a" xml:space="preserve"><value>Rank A</value></data>
+  <data name="score_graph_target_rank_aa" xml:space="preserve"><value>Rank AA</value></data>
+  <data name="score_graph_target_rank_aaa" xml:space="preserve"><value>Rank AAA</value></data>
+  <data name="score_graph_target_rank_s" xml:space="preserve"><value>Rank S</value></data>
+  <data name="score_graph_target_custom_percentage" xml:space="preserve"><value>Custom accuracy</value></data>
+  <data name="score_graph_target_mode" xml:space="preserve"><value>Score graph target</value></data>
+  <data name="score_graph_target_mode_description" xml:space="preserve"><value>Choose the target shown by the score graph.</value></data>
+  <data name="score_graph_custom_target_percentage" xml:space="preserve"><value>Custom target accuracy</value></data>
+  <data name="score_graph_custom_target_percentage_description" xml:space="preserve"><value>Accuracy used when the score graph target is set to Custom accuracy.</value></data>
+  <data name="score_graph_target_custom_percentage_label" xml:space="preserve"><value>Target {0}%</value></data>
   <data name="score_graph_ex_score" xml:space="preserve"><value>{0:D4}</value></data>
   <data name="score_graph_difference" xml:space="preserve"><value>{0:+0000;-0000;+0000}</value></data>
   <data name="score_graph_current_colour" xml:space="preserve"><value>Current score colour</value></data>
