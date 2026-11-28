@@ -1,12 +1,15 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Colour;
 using osu.Framework.Testing;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Configuration;
 using osu.Game.Rulesets.BmsRuleset.Localisation;
 using osu.Game.Rulesets.BmsRuleset.UI.HudComponents;
 using osu.Game.Skinning;
 using osuTK;
+using osuTK.Graphics;
 
 namespace osu.Game.Rulesets.BmsRuleset.Tests.Normal.SkinTest;
 
@@ -21,7 +24,22 @@ public class BmsScoreGraphTest
             new BmsRuleset().RulesetInfo));
 
         Assert.That(hud, Is.Not.Null);
-        Assert.That(hud!.ChildrenOfType<BmsScoreGraph>().Single(), Is.Not.Null);
+        var scoreGraph = hud!.ChildrenOfType<BmsScoreGraph>().Single();
+        var personalBestCounters = hud.ChildrenOfType<BmsPersonalBestDifferenceCounter>().ToArray();
+        var targetCounters = hud.ChildrenOfType<BmsTargetDifferenceCounter>().ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scoreGraph, Is.Not.Null);
+            Assert.That(personalBestCounters, Has.Length.EqualTo(1));
+            Assert.That(targetCounters, Has.Length.EqualTo(1));
+            Assert.That(SerialisedDrawableInfo.GetAllAvailableDrawables(new BmsRuleset().RulesetInfo),
+                Does.Contain(typeof(BmsPersonalBestDifferenceCounter)).And.Contain(typeof(BmsTargetDifferenceCounter)));
+            Assert.That(Activator.CreateInstance(typeof(BmsPersonalBestDifferenceCounter)), Is.InstanceOf<BmsPersonalBestDifferenceCounter>());
+            Assert.That(Activator.CreateInstance(typeof(BmsTargetDifferenceCounter)), Is.InstanceOf<BmsTargetDifferenceCounter>());
+            Assert.That(() => personalBestCounters[0].CreateSerialisedInfo(), Throws.Nothing);
+            Assert.That(() => targetCounters[0].CreateSerialisedInfo(), Throws.Nothing);
+        });
     }
 
     [Test]
@@ -91,6 +109,26 @@ public class BmsScoreGraphTest
                 Is.EqualTo(BmsStrings.ScoreGraphTarget("B")));
             Assert.That(BmsScoreGraph.CalculateTargetLabel(BmsScoreGraphTargetMode.CustomPercentage, 1300, 2000, 0.9),
                 Is.EqualTo(BmsStrings.ScoreGraphTargetCustomPercentageLabel(90)));
+        });
+    }
+
+    [Test]
+    public void TestDifferenceCounterColoursFollowDifferenceSign()
+    {
+        var positiveColour = new Colour4(255, 255, 255, 255);
+        var negativeColour = new Colour4(233, 47, 10, 255);
+        var positiveColor4 = Color4.White;
+        var negativeColor4 = new Color4(233, 47, 10, 255);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(new BmsPersonalBestDifferenceCounter().PositiveDifferenceColour.Value, Is.EqualTo(positiveColour));
+            Assert.That(new BmsPersonalBestDifferenceCounter().NegativeDifferenceColour.Value, Is.EqualTo(negativeColour));
+            Assert.That(new BmsTargetDifferenceCounter().PositiveDifferenceColour.Value, Is.EqualTo(positiveColour));
+            Assert.That(new BmsTargetDifferenceCounter().NegativeDifferenceColour.Value, Is.EqualTo(negativeColour));
+            Assert.That(BmsScoreGraphDifferenceCounter.GetDifferenceColour(0, positiveColor4, negativeColor4), Is.EqualTo(positiveColor4));
+            Assert.That(BmsScoreGraphDifferenceCounter.GetDifferenceColour(1, positiveColor4, negativeColor4), Is.EqualTo(positiveColor4));
+            Assert.That(BmsScoreGraphDifferenceCounter.GetDifferenceColour(-1, positiveColor4, negativeColor4), Is.EqualTo(negativeColor4));
         });
     }
 

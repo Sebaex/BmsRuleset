@@ -123,6 +123,9 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     private readonly OsuSpriteText targetDifferenceText;
     private readonly Dictionary<HitResult, JudgementCountTexts> judgementCountTexts = [];
 
+    internal Bindable<int> PersonalBestDifference { get; } = new();
+    internal Bindable<int> TargetDifference { get; } = new();
+
     private BmsScoreProcessor? scoreProcessor;
     private readonly Bindable<BmsScoreGraphTargetMode> targetMode = new(BmsScoreGraphTargetMode.NextRank);
     private readonly Bindable<double> customTargetPercentage = new(0.9);
@@ -456,6 +459,9 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     {
         targetFinalScore = CalculateTargetScore(targetMode.Value, personalBestFinalScore, maximumExScore, customTargetPercentage.Value);
         targetLabelText.Text = CalculateTargetLabel(targetMode.Value, personalBestFinalScore, maximumExScore, customTargetPercentage.Value);
+
+        if (scoreProcessor != null)
+            updateScoreDisplay(BmsExScore.Calculate(scoreProcessor.Statistics), scoreProcessor.ScoringJudgementEventCount);
     }
 
     internal static int CalculateTargetScore(BmsScoreGraphTargetMode mode, int personalBestScore, int maximumScore, double customPercentage) => mode switch
@@ -601,6 +607,8 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
         personalBestDifferenceText.Text = BmsStrings.ScoreGraphDifference(currentScore - personalBestScore);
         targetScoreText.Text = BmsStrings.ScoreGraphExScore(targetScore);
         targetDifferenceText.Text = BmsStrings.ScoreGraphDifference(currentScore - targetScore);
+        PersonalBestDifference.Value = currentScore - personalBestScore;
+        TargetDifference.Value = currentScore - targetScore;
 
         currentBar.SetScores(currentScore, currentScore, maximumExScore);
         personalBestBar.SetScores(personalBestScore, personalBestFinalScore, maximumExScore);

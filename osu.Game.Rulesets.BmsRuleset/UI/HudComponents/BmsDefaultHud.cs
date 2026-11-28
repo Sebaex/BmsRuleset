@@ -115,16 +115,30 @@ public static class BmsDefaultHud
     /// <returns></returns>
     private static Drawable bmsHud()
     {
+        var scoreGraph = new BmsScoreGraph
+        {
+            Anchor = Anchor.BottomRight,
+            Origin = Anchor.BottomRight,
+            Scale = new Vector2(1.5f),
+        };
+
         return new DefaultSkinComponentsContainer(_ => { })
         {
             Children =
             [
                 new BmsStageHud(),
-                new BmsScoreGraph
+                scoreGraph,
+                new BmsPersonalBestDifferenceCounter()
                 {
-                    Anchor = Anchor.BottomRight,
-                    Origin = Anchor.BottomRight,
-                    Scale = new Vector2(1.5f),
+                    Anchor = Anchor.TopLeft,
+                    Origin = Anchor.TopLeft,
+                    Position = new Vector2(20, 120),
+                },
+                new BmsTargetDifferenceCounter()
+                {
+                    Anchor = Anchor.TopLeft,
+                    Origin = Anchor.TopLeft,
+                    Position = new Vector2(20, 150),
                 },
                 new BmsBgaDisplay
                 {

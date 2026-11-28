@@ -324,6 +324,12 @@
   <data name="score_graph_target_custom_percentage_label" xml:space="preserve"><value>目标：{0}%</value></data>
   <data name="score_graph_ex_score" xml:space="preserve"><value>{0:D4}</value></data>
   <data name="score_graph_difference" xml:space="preserve"><value>{0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_personal_best_difference_counter" xml:space="preserve"><value>我的最佳：{0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_target_difference_counter" xml:space="preserve"><value>目标：{0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_difference_counter_positive_colour" xml:space="preserve"><value>非负分差颜色</value></data>
+  <data name="score_graph_difference_counter_positive_colour_description" xml:space="preserve"><value>分差大于或等于零时使用的颜色。</value></data>
+  <data name="score_graph_difference_counter_negative_colour" xml:space="preserve"><value>负分差颜色</value></data>
+  <data name="score_graph_difference_counter_negative_colour_description" xml:space="preserve"><value>分差小于零时使用的颜色。</value></data>
   <data name="score_graph_current_colour" xml:space="preserve"><value>当前成绩颜色</value></data>
   <data name="score_graph_current_colour_description" xml:space="preserve"><value>当前 EX Score 柱体的颜色。</value></data>
   <data name="score_graph_personal_best_colour" xml:space="preserve"><value>个人最好颜色</value></data>

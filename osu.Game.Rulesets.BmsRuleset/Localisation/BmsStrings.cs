@@ -388,6 +388,18 @@ public static class BmsStrings
 
     public static LocalisableString ScoreGraphDifference(int difference) => get("score_graph_difference", difference);
 
+    public static LocalisableString ScoreGraphPersonalBestDifferenceCounter(int difference) => get("score_graph_personal_best_difference_counter", difference);
+
+    public static LocalisableString ScoreGraphTargetDifferenceCounter(int difference) => get("score_graph_target_difference_counter", difference);
+
+    public static LocalisableString ScoreGraphDifferenceCounterPositiveColour => get("score_graph_difference_counter_positive_colour");
+
+    public static LocalisableString ScoreGraphDifferenceCounterPositiveColourDescription => get("score_graph_difference_counter_positive_colour_description");
+
+    public static LocalisableString ScoreGraphDifferenceCounterNegativeColour => get("score_graph_difference_counter_negative_colour");
+
+    public static LocalisableString ScoreGraphDifferenceCounterNegativeColourDescription => get("score_graph_difference_counter_negative_colour_description");
+
     public static LocalisableString ScoreGraphCurrentColour => get("score_graph_current_colour");
 
     public static LocalisableString ScoreGraphCurrentColourDescription => get("score_graph_current_colour_description");

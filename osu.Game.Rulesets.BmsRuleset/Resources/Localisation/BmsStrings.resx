@@ -323,6 +323,12 @@
   <data name="score_graph_target_custom_percentage_label" xml:space="preserve"><value>Target {0}%</value></data>
   <data name="score_graph_ex_score" xml:space="preserve"><value>{0:D4}</value></data>
   <data name="score_graph_difference" xml:space="preserve"><value>{0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_personal_best_difference_counter" xml:space="preserve"><value>My Best: {0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_target_difference_counter" xml:space="preserve"><value>Target: {0:+0000;-0000;+0000}</value></data>
+  <data name="score_graph_difference_counter_positive_colour" xml:space="preserve"><value>Positive difference colour</value></data>
+  <data name="score_graph_difference_counter_positive_colour_description" xml:space="preserve"><value>Colour used when the score difference is zero or higher.</value></data>
+  <data name="score_graph_difference_counter_negative_colour" xml:space="preserve"><value>Negative difference colour</value></data>
+  <data name="score_graph_difference_counter_negative_colour_description" xml:space="preserve"><value>Colour used when the score difference is below zero.</value></data>
   <data name="score_graph_current_colour" xml:space="preserve"><value>Current score colour</value></data>
   <data name="score_graph_current_colour_description" xml:space="preserve"><value>Colour of the current EX score column.</value></data>
   <data name="score_graph_personal_best_colour" xml:space="preserve"><value>Personal best colour</value></data>
