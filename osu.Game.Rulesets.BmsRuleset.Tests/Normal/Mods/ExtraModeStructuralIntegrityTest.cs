@@ -5,11 +5,15 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using Newtonsoft.Json;
 using NUnit.Framework;
+using osu.Game.Online.API;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
+using osu.Game.Rulesets.BmsRuleset.UI.Gameplay;
+using osu.Game.Scoring;
 using osu.Game.Tests.Beatmaps;
 
 namespace osu.Game.Rulesets.BmsRuleset.Tests.Normal.Mods;
@@ -277,17 +281,184 @@ public class ExtraModeStructuralIntegrityTest
         });
     }
 
+    [Test]
+    public void TestRemoveLongNotesFreesTheBodyAndPreservesReleaseOccurrences()
+    {
+        var source = decodeResource("remove-long-notes.bms");
+        var working = new TestWorkingBeatmap(source);
+        var ruleset = new BmsRuleset().RulesetInfo;
+        var mod = new BmsModExtraMode();
+        BmsBeatmap convert() => (BmsBeatmap)working.GetPlayableBeatmap(ruleset, [mod]);
+
+        var disabled = convert();
+        mod.RemoveLongNotes.Value = true;
+        var enabled = convert();
+        var repeated = convert();
+        mod.RemoveLongNotes.Value = false;
+        var disabledAgain = convert();
+        var heads = disabled.HitObjects.OfType<BmsLongNote>().ToArray();
+        var releases = source.LongNoteTailSampleEvents;
+        var bodySound = source.BackgroundSampleEvents[0];
+        var coincidentBgm = source.BackgroundSampleEvents[1];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heads, Has.Length.EqualTo(3));
+            Assert.That(heads.Single(n => n.Column == 0).TailSampleKey, Is.Null);
+            Assert.That(releases, Is.EqualTo(new[] { coincidentBgm, coincidentBgm }));
+            Assert.That(disabled.LongNoteTailSampleEvents, Is.EqualTo(releases));
+            Assert.That(disabled.BackgroundSampleEvents, Is.Empty);
+            Assert.That(disabled.HitObjects.Single(n => n.Tick == bodySound.Tick).Column, Is.EqualTo(3));
+            Assert.That(enabled.HitObjects.OfType<BmsLongNote>(), Is.Empty);
+            Assert.That(enabled.HitObjects.Single(n => n.Tick == bodySound.Tick).Column, Is.EqualTo(1));
+            Assert.That(enabled.HitObjects.Where(n => n.Tick == coincidentBgm.Tick).Select(n => (n.Column, n.SampleKey, n.SampleVolume)),
+                Is.EqualTo(new[] { (3, (ushort?)coincidentBgm.SampleKey, coincidentBgm.Volume) }));
+            Assert.That(enabled.BackgroundSampleEvents, Is.EqualTo(releases));
+            Assert.That(enabled.LongNoteTailSampleEvents, Is.Empty);
+            Assert.That(BmsGameplayAudioController.GetSampleUsages(enabled).Count(u =>
+                u.SampleKey == coincidentBgm.SampleKey && u.Time == coincidentBgm.Time && u.ResumeAfterSeek), Is.EqualTo(2));
+            foreach (var head in heads)
+            {
+                var tap = enabled.HitObjects.Single(n => n.Tick == head.Tick && n.Column == head.Column);
+                Assert.That(tap, Is.TypeOf<BmsNote>());
+                Assert.That((tap.StartTime, tap.SampleKey, tap.SampleVolume, tap.ScrollPositionAtStartTime, tap.JudgementRate),
+                    Is.EqualTo((head.StartTime, head.SampleKey, head.SampleVolume, head.ScrollPositionAtStartTime, head.JudgementRate)));
+                Assert.That(tap.SourceChannel, Is.EqualTo(BmsLayout.NormaliseChannel(head.SourceChannel)));
+            }
+
+            Assert.That(ExtraModeDifferentialParityTest.rows(repeated), Is.EqualTo(ExtraModeDifferentialParityTest.rows(enabled)));
+            Assert.That(ExtraModeDifferentialParityTest.rows(disabledAgain), Is.EqualTo(ExtraModeDifferentialParityTest.rows(disabled)));
+            Assert.That(disabledAgain.LongNoteTailSampleEvents, Is.EqualTo(releases));
+            Assert.That(source.HitObjects.OfType<BmsLongNote>().Count(), Is.EqualTo(3));
+            Assert.That(source.LongNoteTailSampleEvents, Is.SameAs(releases));
+            Assert.That(source.BackgroundSampleEvents, Is.EqualTo(new[] { bodySound, coincidentBgm }));
+        });
+    }
+
+    [Test]
+    public void TestRemoveLongNotesDoesNotRepeatReleasesMovedByBackgroundKeysound()
+    {
+        var source = decodeResource("remove-long-notes.bms");
+        var beatmap = (BmsBeatmap)new BmsBeatmapConverter(source, new BmsRuleset()).Convert();
+        new BmsModBackgroundKeysound().ApplyToBeatmap(beatmap);
+        var audio = beatmap.BackgroundSampleEvents;
+        Assert.That(beatmap.LongNoteTailSampleEvents, Is.Not.Empty);
+
+        new BmsModExtraMode { RemoveLongNotes = { Value = true } }.ApplyToBeatmap(beatmap);
+
+        Assert.That(beatmap.HitObjects.OfType<BmsLongNote>(), Is.Empty);
+        Assert.That(beatmap.LongNoteTailSampleEvents, Is.Empty);
+        Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(audio));
+    }
+
+    [TestCase(BmsLongNoteMode.LongNote)]
+    [TestCase(BmsLongNoteMode.ChargeNote)]
+    [TestCase(BmsLongNoteMode.HellChargeNote)]
+    public void TestRemoveLongNotesWithoutBackgroundCandidates(BmsLongNoteMode mode)
+    {
+        var source = BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes("""
+            #TITLE Final scratch hold
+            #BPM 147
+            #LNTYPE 1
+            #WAV01 key.wav
+            #WAV02 release.wav
+            #00011:01
+            #00156:01000002
+            #001D1:000A
+            """));
+        var beatmap = (BmsBeatmap)new BmsBeatmapConverter(source, new BmsRuleset()).Convert();
+        beatmap.LockedLongNoteMode = mode;
+        var hold = beatmap.HitObjects.OfType<BmsLongNote>().Single();
+        var mine = beatmap.HitObjects.OfType<BmsLandmine>().Single();
+        var release = beatmap.LongNoteTailSampleEvents.Single();
+        var insideFormerBody = new BmsSampleEvent(mine.StartTime, mine.Tick, 1, 81);
+        var mod = new BmsModExtraMode { RemoveLongNotes = { Value = true } };
+        Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
+        mod.ApplyToBeatmap(beatmap);
+
+        var withCandidate = (BmsBeatmap)new BmsBeatmapConverter(source, new BmsRuleset()).Convert();
+        withCandidate.BackgroundSampleEvents = [insideFormerBody];
+        mod.ApplyToBeatmap(withCandidate);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(beatmap.LockedLongNoteMode, Is.EqualTo(mode));
+            Assert.That(beatmap.HitObjects, Has.Count.EqualTo(3).And.Contain(mine));
+            Assert.That(beatmap.HitObjects.Single(n => n.Column == hold.Column), Is.TypeOf<BmsNote>());
+            Assert.That(beatmap.HitObjects.Select(n => (n.StartTime, n.Column)).Distinct().Count(), Is.EqualTo(3));
+            Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(new[] { release }));
+            Assert.That(withCandidate.HitObjects, Has.Count.EqualTo(3));
+            Assert.That(withCandidate.BackgroundSampleEvents, Is.EqualTo(new[] { insideFormerBody, release }));
+        });
+    }
+
+    [TestCase("""{"acronym":"EXT"}""", false)]
+    [TestCase("""{"acronym":"EXT","settings":{"remove_long_notes":true}}""", true)]
+    public void TestRemoveLongNotesModSettingsRoundTrip(string json, bool enabled)
+    {
+        var ruleset = new BmsRuleset();
+        var restored = (BmsModExtraMode)JsonConvert.DeserializeObject<APIMod>(json)!.ToMod(ruleset);
+        var saved = JsonConvert.SerializeObject(new APIMod(restored));
+
+        Assert.That(restored.RemoveLongNotes.Value, Is.EqualTo(enabled));
+        Assert.That(saved, Is.EqualTo(json));
+    }
+
+    [TestCase("_14FUSEI.bms")]
+    [TestCase("99_outlaw_rat.bms")]
+    public void TestRemoveLongNotesOnRealCharts(string file)
+    {
+        var source = decodeResource(file);
+        var ruleset = new BmsRuleset();
+        BmsBeatmap convert() => (BmsBeatmap)new BmsBeatmapConverter(source, ruleset) { BranchRandomValueSelector = _ => 1 }.Convert();
+
+        var original = convert();
+        var holds = original.HitObjects.OfType<BmsLongNote>().ToLookup(n => n.Column);
+        var originalPositions = original.HitObjects.Select(n => (n.StartTime, n.Column)).ToHashSet();
+        var holdCount = holds.Sum(group => group.Count());
+        Assert.That(holdCount, Is.GreaterThan(20));
+
+        foreach (var enabled in new[] { false, true })
+        {
+            var mod = new BmsModExtraMode { IncludeScratch = { Value = true }, RemoveLongNotes = { Value = enabled } };
+            mod.ApplyToBeatmap(convert());
+            var times = new double[7];
+            var result = convert();
+            for (var i = 0; i < times.Length; i++)
+            {
+                var converted = i == 0 ? result : convert();
+                var start = Stopwatch.GetTimestamp();
+                mod.ApplyToBeatmap(converted);
+                times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+
+            var added = result.HitObjects.Where(n => !originalPositions.Contains((n.StartTime, n.Column))).ToArray();
+            var promoted = added.Select(n => new BmsSampleEvent(n.StartTime, n.Tick, n.SampleKey!.Value, n.SampleVolume));
+            var inFormerBodies = added.Count(n => holds[n.Column].Any(h => h.StartTime < n.StartTime && n.StartTime <= h.EndTime));
+            var tailAudio = enabled ? original.LongNoteTailSampleEvents : [];
+            TestContext.Out.WriteLine($"{file}, remove={enabled}: {holdCount} holds, {original.BackgroundSampleEvents.Count} BGM, {original.LongNoteTailSampleEvents.Count} releases, {added.Length} promotions ({inFormerBodies} in former bodies), median {times.Order().ElementAt(3):F3} ms");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.HitObjects.OfType<BmsLongNote>().Count(), Is.EqualTo(enabled ? 0 : holdCount));
+                Assert.That(result.LongNoteTailSampleEvents, Is.EqualTo(enabled ? [] : original.LongNoteTailSampleEvents));
+                Assert.That(result.BackgroundSampleEvents.Concat(promoted), Is.EquivalentTo(original.BackgroundSampleEvents.Concat(tailAudio)));
+                Assert.That(result.HitObjects.Where(n => originalPositions.Contains((n.StartTime, n.Column)))
+                    .Select(n => (n.Tick, n.StartTime, n.Column, n.SampleKey, n.SampleVolume)),
+                    Is.EquivalentTo(original.HitObjects.Select(n => (n.Tick, n.StartTime, n.Column, n.SampleKey, n.SampleVolume))));
+                Assert.That(added.All(n => n is BmsNote && n.Column >= 0 && n.Column < result.TotalColumns), Is.True);
+                Assert.That(added.Select(n => (n.StartTime, n.Column)).Distinct().Count(), Is.EqualTo(added.Length));
+                Assert.That(inFormerBodies, enabled ? Is.Positive : Is.Zero);
+            });
+        }
+    }
+
     [TestCase("03_outlaw_spa.bms")]
     [TestCase("_14ANOTHER.bms")]
     [TestCase("7HYPER.bml")]
     public void TestRealChartIntegrityAndDeterminism(string file)
     {
-        var assembly = typeof(ExtraModeStructuralIntegrityTest).Assembly;
-        var resource = assembly.GetManifestResourceNames().Single(name => name.EndsWith("." + file, StringComparison.Ordinal));
-        using var stream = assembly.GetManifestResourceStream(resource)!;
-        using var data = new MemoryStream();
-        stream.CopyTo(data);
-        var source = BmsBeatmapDecoder.DecodeBytes(data.ToArray(), randomValueSelector: _ => 1);
+        var source = decodeResource(file);
         var ruleset = new BmsRuleset();
         BmsBeatmap convert() => (BmsBeatmap)new BmsBeatmapConverter(source, ruleset) { BranchRandomValueSelector = _ => 1 }.Convert();
 
@@ -329,6 +500,16 @@ public class ExtraModeStructuralIntegrityTest
             Assert.That(ExtraModeDifferentialParityTest.rows(repeated), Is.EqualTo(actualRows));
             Assert.That(ExtraModeDifferentialParityTest.rows(convert()), Is.EqualTo(unmodified));
         });
+    }
+
+    private static BmsDecodedBeatmap decodeResource(string file)
+    {
+        var assembly = typeof(ExtraModeStructuralIntegrityTest).Assembly;
+        var resource = assembly.GetManifestResourceNames().Single(name => name.EndsWith("." + file, StringComparison.Ordinal));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        using var data = new MemoryStream();
+        stream.CopyTo(data);
+        return (BmsDecodedBeatmap)BmsBeatmapDecoder.DecodeBytes(data.ToArray(), randomValueSelector: _ => 1);
     }
 
     private static BmsNote note(int time, int column, ushort sample = 1) => new() { StartTime = time, Tick = time, Column = column, SampleKey = sample };
