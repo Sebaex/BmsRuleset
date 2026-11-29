@@ -53,7 +53,7 @@ public class ExtraModeDifferentialParityTest
         var original = reference(fixture, 0, false);
         var java = reference(fixture, 1, scratch);
         var beatmap = decode(fixture);
-        new BmsModExtraMode { IncludeScratch = { Value = scratch } }.ApplyToBeatmap(beatmap);
+        new BmsModExtraMode { IncludeScratch = { Value = scratch }, KeepLongNotes = { Value = true } }.ApplyToBeatmap(beatmap);
 
         string[] changed =
         [

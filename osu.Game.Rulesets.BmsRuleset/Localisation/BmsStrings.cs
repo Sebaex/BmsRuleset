@@ -270,9 +270,9 @@ public static class BmsStrings
 
     public static LocalisableString ExtraModeLevelDescription => get("extra_mode_level_description");
 
-    public static LocalisableString RemoveLongNotes => get("remove_long_notes");
+    public static LocalisableString KeepLongNotes => get("keep_long_notes");
 
-    public static LocalisableString RemoveLongNotesDescription => get("remove_long_notes_description");
+    public static LocalisableString KeepLongNotesDescription => get("keep_long_notes_description");
 
     public static LocalisableString ExtraModeLevelAuto => get("extra_mode_level_auto");
 

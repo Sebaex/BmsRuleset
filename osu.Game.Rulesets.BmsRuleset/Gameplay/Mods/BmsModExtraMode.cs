@@ -41,15 +41,15 @@ public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion
     [SettingSource(typeof(BmsStrings), nameof(BmsStrings.ExtraModeLevel), nameof(BmsStrings.ExtraModeLevelDescription))]
     public Bindable<BmsExtraModeLevel> Level { get; } = new(BmsExtraModeLevel.Auto);
 
-    [SettingSource(typeof(BmsStrings), nameof(BmsStrings.RemoveLongNotes), nameof(BmsStrings.RemoveLongNotesDescription))]
-    public Bindable<bool> RemoveLongNotes { get; } = new();
+    [SettingSource(typeof(BmsStrings), nameof(BmsStrings.KeepLongNotes), nameof(BmsStrings.KeepLongNotesDescription))]
+    public Bindable<bool> KeepLongNotes { get; } = new();
 
     public void ApplyToBeatmap(IBeatmap beatmap)
     {
         if (beatmap is not BmsBeatmap bmsBeatmap)
             return;
 
-        var releases = RemoveLongNotes.Value ? removeLongNotes(bmsBeatmap) : null;
+        var releases = KeepLongNotes.Value ? null : removeLongNotes(bmsBeatmap);
         BmsExtraChartProcessor.Apply(bmsBeatmap, IncludeScratch.Value, Level.Value);
 
         // Release sounds are preserved as automatic audio, outside the pool of promotion candidates.
