@@ -130,6 +130,44 @@ public class ExtraModeDifferentialParityTest
         });
     }
 
+    [TestCase("Piano_001.wav", "pIANO_002.wav", 3)]
+    [TestCase("kitA/piano.wav", "kitB/drum.wav", 3)]
+    [TestCase("drums/piano.wav", "keys/piano.wav", -1)]
+    [TestCase("a", "A", 3)]
+    [TestCase("a", "ab", -1)]
+    [TestCase("霧.wav", "霞.wav", -1)]
+    public void TestSoundGroupingPreservesThePromotedSample(string originalResource, string aliasResource, int column)
+    {
+        var beatmap = decodeChart($"""
+            #BPM 120
+            #VOLWAV 73
+            #WAV01 {originalResource}
+            #WAV02 {aliasResource}
+            #00111:01
+            #00201:02
+            #00318:01
+            """);
+        var originals = beatmap.HitObjects.ToArray();
+        var sample = beatmap.BackgroundSampleEvents.Single();
+
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
+
+        var added = beatmap.HitObjects.Except(originals).SingleOrDefault();
+        Assert.That(added?.Column ?? -1, Is.EqualTo(column));
+        Assert.That(beatmap.SampleDefinitions[2], Is.EqualTo(aliasResource));
+        if (added != null)
+        {
+            Assert.That((added.SampleKey, added.Tick, added.StartTime, added.SampleVolume),
+                Is.EqualTo(((ushort?)sample.SampleKey, sample.Tick, sample.Time, sample.Volume)));
+            Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
+        }
+        else
+            Assert.That(beatmap.BackgroundSampleEvents.Single(), Is.SameAs(sample));
+    }
+
+    private static BmsBeatmap decodeChart(string chart) =>
+        (BmsBeatmap)new BmsBeatmapConverter(BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes(chart)), new BmsRuleset()).Convert();
+
     private static BmsBeatmap decode(string fixture)
     {
         using var stream = openResource(fixture + ".bms");

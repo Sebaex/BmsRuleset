@@ -355,20 +355,22 @@ internal static class BmsExtraChartProcessor
 
     private static void inheritSampleLanesFromPreviousSlot(BmsBeatmap beatmap, Dictionary<ushort, int> laneBySample, int legacyKeyMode)
     {
-        var resourceBySample = beatmap.SampleDefinitions
-            .ToDictionary(definition => definition.Key, definition => normaliseResourcePath(definition.Value));
+        var resourceBySample = beatmap.SampleDefinitions.ToDictionary(definition => definition.Key,
+            definition => (Path: normaliseResourcePath(definition.Value), Prefix: getLegacySamplePrefix(definition.Value)));
 
-        var resourcesWithLane = laneBySample.Keys
+        var mappedResources = laneBySample.Keys
             .Where(resourceBySample.ContainsKey)
             .Select(sampleKey => resourceBySample[sampleKey])
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToArray();
+        var pathsWithLane = mappedResources.Select(resource => resource.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var prefixesWithLane = mappedResources.Select(resource => resource.Prefix).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var lastDigit = beatmap.UsesBase62 ? 61 : 35;
         foreach (var sampleKey in beatmap.SampleDefinitions.Keys.Order())
         {
             if (laneBySample.ContainsKey(sampleKey)
                 || !resourceBySample.TryGetValue(sampleKey, out var resource)
-                || !resourcesWithLane.Contains(resource)
+                || !(pathsWithLane.Contains(resource.Path) || resource.Prefix is { } prefix && prefixesWithLane.Contains(prefix))
                 || sampleKey == 0)
                 continue;
 
@@ -382,6 +384,13 @@ internal static class BmsExtraChartProcessor
             if (inheritedLane is >= 0 and < 20)
                 laneBySample[sampleKey] = inheritedLane;
         }
+    }
+
+    private static string? getLegacySamplePrefix(string path)
+    {
+        // The historical and current loaders agree on ASCII prefixes even when their filename encodings differ.
+        var length = Math.Min(2, path.Length);
+        return length > 0 && char.IsAscii(path[0]) && (length == 1 || char.IsAscii(path[1])) ? path[..length] : null;
     }
 
     private static string normaliseResourcePath(string path)
