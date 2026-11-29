@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using osu.Framework.Utils;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
@@ -505,6 +506,6 @@ internal static class BmsExtraChartProcessor
     private static bool isTooClose(double firstTime, double secondTime, double spacing)
     {
         var delta = Math.Abs(firstTime - secondTime);
-        return delta == 0 || spacing > 0 && delta < spacing;
+        return delta == 0 || Precision.DefinitelyBigger(spacing, delta);
     }
 }

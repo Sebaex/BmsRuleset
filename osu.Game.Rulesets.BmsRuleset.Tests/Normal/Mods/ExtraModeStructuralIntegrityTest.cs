@@ -96,6 +96,27 @@ public class ExtraModeStructuralIntegrityTest
         Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
     }
 
+    [TestCase(0, 2)]
+    [TestCase(23, 2)]
+    [TestCase(24, 1)]
+    public void TestMinimumGapAllowsTheExactMusicalBoundary(int gapTicks, int expectedColumn)
+    {
+        var timing = new BmsTimingMap(192, [], [new BmsBpmEvent(0, 154, 0)], [], [], []);
+        var start = timing.ProjectTickToTime(192);
+        var tick = 192 + gapTicks;
+        var time = timing.ProjectTickToTime(tick);
+        var beatmap = chart(BmsLayoutVariant.Bme7K,
+            new BmsNote { Column = 1, Tick = 192, StartTime = start, SampleKey = 1 },
+            new BmsNote { Column = 7, Tick = 384, StartTime = timing.ProjectTickToTime(384), SampleKey = 2 });
+        beatmap.TimingMap = timing;
+        beatmap.BackgroundSampleEvents = [new BmsSampleEvent(time, tick, 1, 100)];
+        var original = beatmap.HitObjects[0];
+
+        new BmsModExtraMode { Level = { Value = BmsExtraModeLevel.Level2 } }.ApplyToBeatmap(beatmap);
+
+        Assert.That(beatmap.HitObjects.Single(n => n != original && n.Tick == tick).Column, Is.EqualTo(expectedColumn));
+    }
+
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
