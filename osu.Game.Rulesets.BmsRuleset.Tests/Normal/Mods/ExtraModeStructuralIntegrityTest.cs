@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using NUnit.Framework;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
@@ -68,6 +70,105 @@ public class ExtraModeStructuralIntegrityTest
         new BmsModExtraMode().ApplyToBeatmap(beatmap);
 
         Assert.That(beatmap.HitObjects.OfType<BmsNote>().Single(n => n.StartTime == 1000).Column, Is.EqualTo(2));
+    }
+
+    [TestCase(999, BmsExtraModeLevel.Auto, 2, 3)]
+    [TestCase(1000, BmsExtraModeLevel.Auto, 2, 4)]
+    [TestCase(1199, BmsExtraModeLevel.Auto, 2, 4)]
+    [TestCase(1200, BmsExtraModeLevel.Auto, 1, 4)]
+    [TestCase(999, BmsExtraModeLevel.Level1, 2, 4)]
+    [TestCase(1000, BmsExtraModeLevel.Level1, 1, 4)]
+    [TestCase(999, BmsExtraModeLevel.Level2, 1, 4)]
+    public void TestDensityCountsEachHoldOnce(int playableCount, BmsExtraModeLevel level, int firstColumn, int secondColumn)
+    {
+        var hold = new BmsLongNote { StartTime = 1000, Tick = 96, Column = 5, Duration = 500, SampleKey = 3 };
+        var mine = new BmsLandmine { StartTime = 2000, Tick = 192, Column = 5 };
+        var beatmap = chart(BmsLayoutVariant.Bms5K, note(0, 1), note(0, 4, 2), hold, mine);
+        beatmap.TimingMap = new BmsTimingMap(192, [], [new BmsBpmEvent(0, 120, 0)], [], [], []);
+        beatmap.LockedLongNoteMode = BmsLongNoteMode.HellChargeNote;
+        for (var i = 0; i < playableCount - 3; i++)
+            beatmap.HitObjects.Add(new BmsNote { StartTime = 2500 + i * 125, Tick = 240 + i * 12, Column = 5 });
+
+        beatmap.BackgroundSampleEvents = [new BmsSampleEvent(300, 29, 1, 100), new BmsSampleEvent(400, 38, 2, 100)];
+        new BmsModExtraMode { Level = { Value = level } }.ApplyToBeatmap(beatmap);
+
+        Assert.That(beatmap.HitObjects.Where(n => n.StartTime is 300 or 400).Select(n => n.Column), Is.EqualTo(new[] { firstColumn, secondColumn }));
+        Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
+    }
+
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void TestPromotionStopsAtEffectiveEndOfLastPlayableObject(bool hold, bool laterTap)
+    {
+        var source = BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes($"""
+            #TITLE Final playable time
+            #BPM 120
+            #BPM01 240
+            #STOP01 48
+            #LNTYPE 1
+            #VOLWAV 73
+            #WAV01 key.wav
+            #WAV02 tail.wav
+            #WAV03 other.wav
+            #00011:01
+            {(hold ? "#00151:01\n#00351:02" : string.Empty)}
+            {(laterTap ? "#00215:03" : string.Empty)}
+            #00101:0001
+            #00208:01
+            #00209:01
+            #00201:0101
+            #00301:01010000
+            #004D1:0A
+            """));
+        var beatmap = (BmsBeatmap)new BmsBeatmapConverter(source, new BmsRuleset()).Convert();
+        var originals = beatmap.HitObjects.ToArray();
+        var bgm = beatmap.BackgroundSampleEvents;
+        Assert.That(bgm.Select(e => (e.Tick, e.Time)), Is.EqualTo(new[] { (288L, 3000d), (384L, 4000d), (480L, 4750d), (576L, 5250d), (624L, 5500d) }));
+        if (hold)
+            Assert.That(originals.OfType<BmsLongNote>().Single().EndTime, Is.EqualTo(5250));
+
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
+
+        var added = beatmap.HitObjects.Except(originals).ToArray();
+        var promotedCount = hold ? 4 : 2;
+        TestContext.Out.WriteLine($"Promoted ticks: {string.Join(", ", added.Select(n => n.Tick))}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(beatmap.HitObjects, Is.SupersetOf(originals));
+            Assert.That(added.Select(n => n.Column), Is.EqualTo(Enumerable.Repeat(hold ? 2 : 1, promotedCount)));
+            Assert.That(added.Select(n => (n.Tick, n.StartTime, n.SampleKey, n.SampleVolume)),
+                Is.EqualTo(bgm.Take(promotedCount).Select(e => (e.Tick, e.Time, (ushort?)e.SampleKey, e.Volume))));
+            Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(bgm.Skip(promotedCount)));
+        });
+    }
+
+    [Test]
+    public void TestPromotionAtFractionalHoldTailRespectsItsLane()
+    {
+        var source = BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes("""
+            #TITLE Fractional release time
+            #BPM 147
+            #LNTYPE 1
+            #WAV01 key.wav
+            #WAV02 tail.wav
+            #WAV03 other.wav
+            #00015:03
+            #00051:0000010000020000
+            #00001:0000000000010100
+            """));
+        var beatmap = (BmsBeatmap)new BmsBeatmapConverter(source, new BmsRuleset()).Convert();
+        var hold = beatmap.HitObjects.OfType<BmsLongNote>().Single();
+        var tail = beatmap.BackgroundSampleEvents[0];
+        var afterTail = beatmap.BackgroundSampleEvents[1];
+        Assert.That(tail.Tick, Is.EqualTo(120));
+        Assert.That(tail.Time, Is.EqualTo(Math.BitIncrement(hold.EndTime)));
+
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
+
+        var added = beatmap.HitObjects.OfType<BmsNote>().SingleOrDefault(n => n.Tick == tail.Tick);
+        Assert.That(added?.Column, Is.EqualTo(2));
+        Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(new[] { afterTail }));
     }
 
     [TestCase(BmsLayoutVariant.Bms5KDouble, 5, 10, 5)]
@@ -189,6 +290,8 @@ public class ExtraModeStructuralIntegrityTest
         var promoted = added.Select(n => new BmsSampleEvent(n.StartTime, n.Tick, n.SampleKey!.Value, n.SampleVolume));
         var chartObjectsByLane = originals.ToLookup(n => n.Column);
         TestContext.Out.WriteLine($"{file}: {originals.Length} originals, {originalBgm.Count} BGM, {added.Length} promotions, median {times.Order().ElementAt(3):F3} ms");
+        var actualRows = ExtraModeDifferentialParityTest.rows(beatmap).ToArray();
+        TestContext.Out.WriteLine($"{file}: SHA-256 {Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', actualRows))))}");
 
         var repeated = convert();
         mod.ApplyToBeatmap(repeated);
@@ -202,7 +305,7 @@ public class ExtraModeStructuralIntegrityTest
             Assert.That(added.Select(n => (n.Column, n.StartTime)).Distinct().Count(), Is.EqualTo(added.Length));
             Assert.That(added.Any(n => chartObjectsByLane[n.Column].Any(original =>
                 original.StartTime == n.StartTime || original is BmsLongNote hold && hold.StartTime <= n.StartTime && n.StartTime <= hold.EndTime)), Is.False);
-            Assert.That(ExtraModeDifferentialParityTest.rows(repeated), Is.EqualTo(ExtraModeDifferentialParityTest.rows(beatmap)));
+            Assert.That(ExtraModeDifferentialParityTest.rows(repeated), Is.EqualTo(actualRows));
             Assert.That(ExtraModeDifferentialParityTest.rows(convert()), Is.EqualTo(unmodified));
         });
     }

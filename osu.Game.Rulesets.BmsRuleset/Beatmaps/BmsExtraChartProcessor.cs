@@ -5,6 +5,7 @@ using System.Linq;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
+using osu.Game.Rulesets.Objects;
 
 namespace osu.Game.Rulesets.BmsRuleset.Beatmaps;
 
@@ -43,7 +44,7 @@ internal static class BmsExtraChartProcessor
 
         inheritSampleLanesFromPreviousSlot(beatmap, laneBySample, legacyKeyMode);
 
-        var lastPlayableTick = playableNotes.Max(hitObject => hitObject.Tick);
+        var lastPlayableTime = playableNotes.Max(getOccupiedEndTime);
         var densityLevel = resolveDensityLevel(playableNotes.Length, selectedLevel);
         var timingMap = beatmap.TimingMap;
         var initialBpm = timingMap?.BpmEvents
@@ -68,7 +69,7 @@ internal static class BmsExtraChartProcessor
                      .OrderBy(entry => entry.sampleEvent.Time)
                      .ThenBy(entry => entry.index))
         {
-            if (sampleEvent.Tick > lastPlayableTick)
+            if (sampleEvent.Time > lastPlayableTime)
                 continue;
 
             while (nextBpmEventIndex < bpmEvents.Length && bpmEvents[nextBpmEventIndex].Time <= sampleEvent.Time)
@@ -162,7 +163,7 @@ internal static class BmsExtraChartProcessor
                 (noteTimesByLane[lane] ??= []).Add(note.StartTime);
 
             if (note is BmsLongNote or BmsLandmine)
-                (occupiedIntervalsByLane[lane] ??= []).Add((note.StartTime, note is BmsLongNote hold ? hold.EndTime : note.StartTime));
+                (occupiedIntervalsByLane[lane] ??= []).Add((note.StartTime, getOccupiedEndTime(note)));
         }
 
         var starts = noteTimesByLane
@@ -191,6 +192,10 @@ internal static class BmsExtraChartProcessor
 
         return (starts, occupied);
     }
+
+    // Reconstructing the parsed tail as start + duration can round one step below its tick's projected time.
+    private static double getOccupiedEndTime(BmsHitObject note) =>
+        note is BmsLongNote { Duration: > 0 } hold ? Math.BitIncrement(hold.EndTime) : note.GetEndTime();
 
     private static int resolveDensityLevel(int noteCount, BmsExtraModeLevel selectedLevel) => selectedLevel switch
     {
