@@ -86,11 +86,11 @@ public class ExtraModeDifferentialParityTest
         }));
     }
 
-    [TestCase(false, "0Z", 35, true)]
-    [TestCase(true, "0z", 61, true)]
-    [TestCase(true, "0Z", 35, false)]
-    [TestCase(false, "0Y", 34, false)]
-    public void TestAliasesFollowConsecutiveSlotsInTheSelectedBase(bool base62, string seed, int seedKey, bool inherits)
+    [TestCase(false, "0Z", 35, 3, 5)]
+    [TestCase(true, "0z", 61, 3, 5)]
+    [TestCase(true, "0Z", 35, 7, 2)]
+    [TestCase(false, "0Y", 34, 7, 2)]
+    public void TestAliasesFollowConsecutiveSlotsInTheSelectedBase(bool base62, string seed, int seedKey, int firstColumn, int secondColumn)
     {
         var baseHeader = base62 ? "#RANDOM 2\n#IF 2\n#BASE 62\n#ENDIF\n#ENDRANDOM" : string.Empty;
         var source = BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes($"""
@@ -106,7 +106,7 @@ public class ExtraModeDifferentialParityTest
             #00011:{seed}
             #00001:0010
             #00101:11121300
-            #00211:{seed}
+            #00218:{seed}
             """), randomValueSelector: _ => 1);
         var ruleset = new BmsRuleset();
         var converted = (BmsBeatmap)new BmsBeatmapConverter(source, ruleset) { BranchRandomValueSelector = _ => 2 }.Convert();
@@ -122,10 +122,10 @@ public class ExtraModeDifferentialParityTest
         TestContext.Out.WriteLine($"Added slots: {string.Join(", ", added.Select(n => n.SampleKey))}");
         Assert.Multiple(() =>
         {
-            Assert.That(added.Select(n => n.Column), Is.EqualTo(inherits ? new[] { 3, 5 } : []));
+            Assert.That(added.Select(n => n.Column), Is.EqualTo(new[] { firstColumn, secondColumn, 7 }));
             Assert.That(added.Select(n => (n.Tick, n.StartTime, n.SampleKey, n.SampleVolume)),
-                Is.EqualTo(bgm.Take(inherits ? 2 : 0).Select(e => (e.Tick, e.Time, (ushort?)e.SampleKey, e.Volume))));
-            Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(bgm.Skip(inherits ? 2 : 0)));
+                Is.EqualTo(bgm.Where(e => e.SampleKey != 66).Select(e => (e.Tick, e.Time, (ushort?)e.SampleKey, e.Volume))));
+            Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(bgm.Where(e => e.SampleKey == 66)));
             Assert.That(converted.BackgroundSampleEvents, Is.SameAs(bgm));
         });
     }
@@ -163,6 +163,28 @@ public class ExtraModeDifferentialParityTest
         }
         else
             Assert.That(beatmap.BackgroundSampleEvents.Single(), Is.SameAs(sample));
+    }
+
+    [TestCase("18", "piano.wav", 7)]
+    [TestCase("15", "piano.wav", 5)]
+    [TestCase("18", "other.wav", -1)]
+    public void TestFallbackRequiresAnEligibleSound(string lastChannel, string alias, int column)
+    {
+        var beatmap = decodeChart($"""
+            #BPM 120
+            #WAV01 piano.wav
+            #WAV02 drum.wav
+            #WAV03 {alias}
+            #00111:01
+            #00201:03
+            #003{lastChannel}:01
+            """);
+        var sample = beatmap.BackgroundSampleEvents.Single();
+
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
+
+        Assert.That(beatmap.HitObjects.SingleOrDefault(n => n.Tick == sample.Tick)?.Column ?? -1, Is.EqualTo(column));
+        Assert.That(beatmap.BackgroundSampleEvents.Count, Is.EqualTo(column == -1 ? 1 : 0));
     }
 
     private static BmsBeatmap decodeChart(string chart) =>

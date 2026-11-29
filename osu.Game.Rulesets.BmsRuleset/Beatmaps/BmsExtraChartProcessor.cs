@@ -312,6 +312,7 @@ internal static class BmsExtraChartProcessor
 
     private static int remapInheritedLane(int lane, int legacyKeyMode)
     {
+        // This is a search origin. In 5K the search reaches real lanes starting at key 5.
         if (lane < 1)
             return 7;
 
@@ -377,9 +378,7 @@ internal static class BmsExtraChartProcessor
             var previousKey = BmsChartParser.Lo(sampleKey) == 0
                 ? BmsChartParser.Pack(BmsChartParser.Hi(sampleKey) - 1, lastDigit)
                 : (ushort)(sampleKey - 1);
-            if (!laneBySample.TryGetValue(previousKey, out var previousLane))
-                continue;
-
+            var previousLane = laneBySample.GetValueOrDefault(previousKey, -1);
             var inheritedLane = remapInheritedLane(previousLane, legacyKeyMode);
             if (inheritedLane is >= 0 and < 20)
                 laneBySample[sampleKey] = inheritedLane;
