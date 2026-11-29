@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
@@ -83,6 +84,50 @@ public class ExtraModeDifferentialParityTest
         {
             "288,3000000,2,0,mine,0", "288,3000000,3,2,tap,0",
         }));
+    }
+
+    [TestCase(false, "0Z", 35, true)]
+    [TestCase(true, "0z", 61, true)]
+    [TestCase(true, "0Z", 35, false)]
+    [TestCase(false, "0Y", 34, false)]
+    public void TestAliasesFollowConsecutiveSlotsInTheSelectedBase(bool base62, string seed, int seedKey, bool inherits)
+    {
+        var baseHeader = base62 ? "#RANDOM 2\n#IF 2\n#BASE 62\n#ENDIF\n#ENDRANDOM" : string.Empty;
+        var source = BmsBeatmapDecoder.DecodeBytes(Encoding.UTF8.GetBytes($"""
+            #TITLE Consecutive sample slots
+            #BPM 120
+            #VOLWAV 73
+            {baseHeader}
+            #WAV{seed} key.wav
+            #WAV10 key.wav
+            #WAV11 key.wav
+            #WAV12 unrelated.wav
+            #WAV13 key.wav
+            #00011:{seed}
+            #00001:0010
+            #00101:11121300
+            #00211:{seed}
+            """), randomValueSelector: _ => 1);
+        var ruleset = new BmsRuleset();
+        var converted = (BmsBeatmap)new BmsBeatmapConverter(source, ruleset) { BranchRandomValueSelector = _ => 2 }.Convert();
+        var beatmap = (BmsBeatmap)new BmsBeatmapConverter(converted, ruleset).Convert();
+        var originals = beatmap.HitObjects.ToArray();
+        var bgm = beatmap.BackgroundSampleEvents;
+        Assert.That(originals.Select(n => n.SampleKey), Is.EqualTo(new[] { seedKey, seedKey }));
+        Assert.That(bgm.Select(e => e.SampleKey), Is.EqualTo(new[] { 64, 65, 66, 67 }));
+
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
+
+        var added = beatmap.HitObjects.Except(originals).ToArray();
+        TestContext.Out.WriteLine($"Added slots: {string.Join(", ", added.Select(n => n.SampleKey))}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(added.Select(n => n.Column), Is.EqualTo(inherits ? new[] { 3, 5 } : []));
+            Assert.That(added.Select(n => (n.Tick, n.StartTime, n.SampleKey, n.SampleVolume)),
+                Is.EqualTo(bgm.Take(inherits ? 2 : 0).Select(e => (e.Tick, e.Time, (ushort?)e.SampleKey, e.Volume))));
+            Assert.That(beatmap.BackgroundSampleEvents, Is.EqualTo(bgm.Skip(inherits ? 2 : 0)));
+            Assert.That(converted.BackgroundSampleEvents, Is.SameAs(bgm));
+        });
     }
 
     private static BmsBeatmap decode(string fixture)

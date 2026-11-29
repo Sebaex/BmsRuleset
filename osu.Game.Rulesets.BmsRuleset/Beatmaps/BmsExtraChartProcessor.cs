@@ -357,13 +357,19 @@ internal static class BmsExtraChartProcessor
             .Select(sampleKey => resourceBySample[sampleKey])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var lastDigit = beatmap.UsesBase62 ? 61 : 35;
         foreach (var sampleKey in beatmap.SampleDefinitions.Keys.Order())
         {
             if (laneBySample.ContainsKey(sampleKey)
                 || !resourceBySample.TryGetValue(sampleKey, out var resource)
                 || !resourcesWithLane.Contains(resource)
-                || sampleKey == 0
-                || !laneBySample.TryGetValue((ushort)(sampleKey - 1), out var previousLane))
+                || sampleKey == 0)
+                continue;
+
+            var previousKey = BmsChartParser.Lo(sampleKey) == 0
+                ? BmsChartParser.Pack(BmsChartParser.Hi(sampleKey) - 1, lastDigit)
+                : (ushort)(sampleKey - 1);
+            if (!laneBySample.TryGetValue(previousKey, out var previousLane))
                 continue;
 
             var inheritedLane = remapInheritedLane(previousLane, legacyKeyMode);
