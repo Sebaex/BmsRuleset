@@ -14,16 +14,13 @@ using osu.Game.Configuration;
 
 namespace osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 
-public enum BmsExtraModeLevel
+public enum BmsExtraModeSpec
 {
-    [LocalisableDescription(typeof(BmsStrings), nameof(BmsStrings.ExtraModeLevelAuto))]
-    Auto,
+    [LocalisableDescription(typeof(BmsStrings), nameof(BmsStrings.ExtraModeSpecLr2))]
+    Lr2Spec,
 
-    [LocalisableDescription(typeof(BmsStrings), nameof(BmsStrings.ExtraModeLevel1))]
-    Level1,
-
-    [LocalisableDescription(typeof(BmsStrings), nameof(BmsStrings.ExtraModeLevel2))]
-    Level2,
+    [LocalisableDescription(typeof(BmsStrings), nameof(BmsStrings.ExtraModeSpecNerfed))]
+    NerfedSpec,
 }
 
 public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion
@@ -38,8 +35,8 @@ public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion
     [SettingSource(typeof(BmsStrings), nameof(BmsStrings.IncludeScratch), nameof(BmsStrings.IncludeScratchExtraDescription))]
     public Bindable<bool> IncludeScratch { get; } = new();
 
-    [SettingSource(typeof(BmsStrings), nameof(BmsStrings.ExtraModeLevel), nameof(BmsStrings.ExtraModeLevelDescription))]
-    public Bindable<BmsExtraModeLevel> Level { get; } = new(BmsExtraModeLevel.Auto);
+    [SettingSource(typeof(BmsStrings), nameof(BmsStrings.ExtraModeSpec), nameof(BmsStrings.ExtraModeSpecDescription))]
+    public Bindable<BmsExtraModeSpec> Spec { get; } = new(BmsExtraModeSpec.Lr2Spec);
 
     [SettingSource(typeof(BmsStrings), nameof(BmsStrings.KeepLongNotes), nameof(BmsStrings.KeepLongNotesDescription))]
     public Bindable<bool> KeepLongNotes { get; } = new();
@@ -50,7 +47,7 @@ public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion
             return;
 
         var releases = KeepLongNotes.Value ? null : removeLongNotes(bmsBeatmap);
-        BmsExtraChartProcessor.Apply(bmsBeatmap, IncludeScratch.Value, Level.Value);
+        BmsExtraChartProcessor.Apply(bmsBeatmap, IncludeScratch.Value, Spec.Value);
 
         // Release sounds are preserved as automatic audio, outside the pool of promotion candidates.
         if (releases is { Count: > 0 })

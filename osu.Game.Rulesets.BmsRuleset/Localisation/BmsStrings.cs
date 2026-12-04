@@ -266,19 +266,17 @@ public static class BmsStrings
 
     public static LocalisableString IncludeScratchExtraDescription => get("include_scratch_extra_description");
 
-    public static LocalisableString ExtraModeLevel => get("extra_mode_level");
+    public static LocalisableString ExtraModeSpec => get("extra_mode_spec");
 
-    public static LocalisableString ExtraModeLevelDescription => get("extra_mode_level_description");
+    public static LocalisableString ExtraModeSpecDescription => get("extra_mode_spec_description");
 
     public static LocalisableString KeepLongNotes => get("keep_long_notes");
 
     public static LocalisableString KeepLongNotesDescription => get("keep_long_notes_description");
 
-    public static LocalisableString ExtraModeLevelAuto => get("extra_mode_level_auto");
+    public static LocalisableString ExtraModeSpecLr2 => get("extra_mode_spec_lr2");
 
-    public static LocalisableString ExtraModeLevel1 => get("extra_mode_level_1");
-
-    public static LocalisableString ExtraModeLevel2 => get("extra_mode_level_2");
+    public static LocalisableString ExtraModeSpecNerfed => get("extra_mode_spec_nerfed");
 
     public static LocalisableString IncludeScratchShuffleDescription => get("include_scratch_shuffle_description");
 

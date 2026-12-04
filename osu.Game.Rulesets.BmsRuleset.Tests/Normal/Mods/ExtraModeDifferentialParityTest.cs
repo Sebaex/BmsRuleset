@@ -18,20 +18,19 @@ public class ExtraModeDifferentialParityTest
     [TestCase("occupancy")]
     public void TestEquivalentInput(string fixture) => assertRows(rows(decode(fixture)), reference(fixture, 0, false));
 
-    [TestCase(BmsExtraModeLevel.Auto, 4)]
-    [TestCase(BmsExtraModeLevel.Level2, 3)]
-    public void TestGenerationWithTempoChangeAndSampleAliases(BmsExtraModeLevel level, int secondColumn)
+    [Test]
+    public void TestGenerationWithTempoChangeAndSampleAliases()
     {
         var original = reference("generation", 0, false);
         var java = reference("generation", 1, false);
         var beatmap = decode("generation");
-        new BmsModExtraMode { Level = { Value = level } }.ApplyToBeatmap(beatmap);
+        new BmsModExtraMode().ApplyToBeatmap(beatmap);
 
         string[] expected =
         [
             "0,0,3,1,tap,0",
             "48,500000,3,1,tap,0",
-            $"72,750000,{secondColumn},1,tap,0",
+            "72,750000,4,1,tap,0",
             "96,1000000,5,2,tap,0",
             "120,1250000,-1,3,bgm,0",
             "264,2750000,3,1,tap,0",

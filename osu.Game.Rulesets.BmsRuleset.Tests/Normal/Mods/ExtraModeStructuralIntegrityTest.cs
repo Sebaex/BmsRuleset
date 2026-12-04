@@ -76,34 +76,36 @@ public class ExtraModeStructuralIntegrityTest
         Assert.That(beatmap.HitObjects.OfType<BmsNote>().Single(n => n.StartTime == 1000).Column, Is.EqualTo(2));
     }
 
-    [TestCase(999, BmsExtraModeLevel.Auto, 2, 3)]
-    [TestCase(1000, BmsExtraModeLevel.Auto, 2, 4)]
-    [TestCase(1199, BmsExtraModeLevel.Auto, 2, 4)]
-    [TestCase(1200, BmsExtraModeLevel.Auto, 1, 4)]
-    [TestCase(999, BmsExtraModeLevel.Level1, 2, 4)]
-    [TestCase(1000, BmsExtraModeLevel.Level1, 1, 4)]
-    [TestCase(999, BmsExtraModeLevel.Level2, 1, 4)]
-    public void TestDensityCountsEachHoldOnce(int playableCount, BmsExtraModeLevel level, int firstColumn, int secondColumn)
+    [TestCase(999, 2, 3)]
+    [TestCase(1000, 2, 4)]
+    [TestCase(1199, 2, 4)]
+    [TestCase(1200, 1, 4)]
+    public void TestDensityCountsEachHoldOnce(int playableCount, int firstColumn, int secondColumn)
     {
-        var hold = new BmsLongNote { StartTime = 1000, Tick = 96, Column = 5, Duration = 500, SampleKey = 3 };
-        var mine = new BmsLandmine { StartTime = 2000, Tick = 192, Column = 5 };
-        var beatmap = chart(BmsLayoutVariant.Bms5K, note(0, 1), note(0, 4, 2), hold, mine);
-        beatmap.TimingMap = new BmsTimingMap(192, [], [new BmsBpmEvent(0, 120, 0)], [], [], []);
-        beatmap.LockedLongNoteMode = BmsLongNoteMode.HellChargeNote;
-        for (var i = 0; i < playableCount - 3; i++)
-            beatmap.HitObjects.Add(new BmsNote { StartTime = 2500 + i * 125, Tick = 240 + i * 12, Column = 5 });
+        foreach (var spec in Enum.GetValues<BmsExtraModeSpec>())
+        {
+            var hold = new BmsLongNote { StartTime = 1000, Tick = 96, Column = 5, Duration = 500, SampleKey = 3 };
+            var mine = new BmsLandmine { StartTime = 2000, Tick = 192, Column = 5 };
+            var beatmap = chart(BmsLayoutVariant.Bms5K, note(0, 1), note(0, 4, 2), hold, mine);
+            beatmap.TimingMap = new BmsTimingMap(192, [], [new BmsBpmEvent(0, 120, 0)], [], [], []);
+            beatmap.LockedLongNoteMode = BmsLongNoteMode.HellChargeNote;
+            for (var i = 0; i < playableCount - 3; i++)
+                beatmap.HitObjects.Add(new BmsNote { StartTime = 2500 + i * 125, Tick = 240 + i * 12, Column = 5 });
 
-        beatmap.BackgroundSampleEvents = [new BmsSampleEvent(300, 29, 1, 100), new BmsSampleEvent(400, 38, 2, 100)];
-        new BmsModExtraMode { Level = { Value = level }, KeepLongNotes = { Value = true } }.ApplyToBeatmap(beatmap);
+            beatmap.BackgroundSampleEvents = [new BmsSampleEvent(300, 29, 1, 100), new BmsSampleEvent(400, 38, 2, 100)];
+            new BmsModExtraMode { Spec = { Value = spec }, KeepLongNotes = { Value = true } }.ApplyToBeatmap(beatmap);
 
-        Assert.That(beatmap.HitObjects.Where(n => n.StartTime is 300 or 400).Select(n => n.Column), Is.EqualTo(new[] { firstColumn, secondColumn }));
-        Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
+            Assert.That(beatmap.HitObjects.Where(n => n.StartTime is 300 or 400).Select(n => n.Column),
+                Is.EqualTo(new[] { firstColumn, secondColumn }), $"Unexpected density for {spec}.");
+            Assert.That(beatmap.BackgroundSampleEvents, Is.Empty);
+        }
     }
 
-    [TestCase(0, 2)]
-    [TestCase(23, 2)]
-    [TestCase(24, 1)]
-    public void TestMinimumGapAllowsTheExactMusicalBoundary(int gapTicks, int expectedColumn)
+    [TestCase(BmsExtraModeSpec.Lr2Spec, 47, 2)]
+    [TestCase(BmsExtraModeSpec.Lr2Spec, 48, 1)]
+    [TestCase(BmsExtraModeSpec.NerfedSpec, 47, 2)]
+    [TestCase(BmsExtraModeSpec.NerfedSpec, 48, 2)]
+    public void TestSpecControlsExactSpacingBoundary(BmsExtraModeSpec spec, int gapTicks, int expectedColumn)
     {
         var timing = new BmsTimingMap(192, [], [new BmsBpmEvent(0, 154, 0)], [], [], []);
         var start = timing.ProjectTickToTime(192);
@@ -116,7 +118,7 @@ public class ExtraModeStructuralIntegrityTest
         beatmap.BackgroundSampleEvents = [new BmsSampleEvent(time, tick, 1, 100)];
         var original = beatmap.HitObjects[0];
 
-        new BmsModExtraMode { Level = { Value = BmsExtraModeLevel.Level2 } }.ApplyToBeatmap(beatmap);
+        new BmsModExtraMode { Spec = { Value = spec } }.ApplyToBeatmap(beatmap);
 
         Assert.That(beatmap.HitObjects.Single(n => n != original && n.Tick == tick).Column, Is.EqualTo(expectedColumn));
     }
@@ -403,6 +405,17 @@ public class ExtraModeStructuralIntegrityTest
 
         Assert.That(restored.KeepLongNotes.Value, Is.EqualTo(enabled));
         Assert.That(saved, Is.EqualTo(json));
+    }
+
+    [TestCase(BmsExtraModeSpec.Lr2Spec)]
+    [TestCase(BmsExtraModeSpec.NerfedSpec)]
+    public void TestSpecSettingsRoundTrip(BmsExtraModeSpec spec)
+    {
+        var original = new BmsModExtraMode { Spec = { Value = spec } };
+        var serialized = JsonConvert.SerializeObject(new APIMod(original));
+        var restored = (BmsModExtraMode)JsonConvert.DeserializeObject<APIMod>(serialized)!.ToMod(new BmsRuleset());
+
+        Assert.That(restored.Spec.Value, Is.EqualTo(spec));
     }
 
     [TestCase("_14FUSEI.bms")]

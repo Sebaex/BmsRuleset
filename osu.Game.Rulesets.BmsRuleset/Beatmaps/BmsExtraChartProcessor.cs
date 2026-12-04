@@ -14,7 +14,7 @@ internal static class BmsExtraChartProcessor
 {
     private const double minimum_note_gap = 125;
 
-    public static void Apply(BmsBeatmap beatmap, bool includeScratch, BmsExtraModeLevel selectedLevel)
+    public static void Apply(BmsBeatmap beatmap, bool includeScratch, BmsExtraModeSpec spec)
     {
         var playableNotes = beatmap.HitObjects
             .Where(hitObject => hitObject is not BmsLandmine)
@@ -29,6 +29,7 @@ internal static class BmsExtraChartProcessor
             .Where(column => includeScratch || !BmsLayout.IsScratchColumn(column, beatmap.LayoutVariant))
             .ToArray();
         var legacyKeyMode = getLegacyKeyMode(beatmap.LayoutVariant);
+        var useStrictSpacing = spec == BmsExtraModeSpec.NerfedSpec;
 
         var laneBySample = playableNotes
             .Where(hitObject => hitObject.SampleKey.HasValue)
@@ -46,7 +47,7 @@ internal static class BmsExtraChartProcessor
         inheritSampleLanesFromPreviousSlot(beatmap, laneBySample, legacyKeyMode);
 
         var lastPlayableTime = playableNotes.Max(getOccupiedEndTime);
-        var densityLevel = resolveDensityLevel(playableNotes.Length, selectedLevel);
+        var densityLevel = resolveDensityLevel(playableNotes.Length);
         var timingMap = beatmap.TimingMap;
         var initialBpm = timingMap?.BpmEvents
             .Where(bpmEvent => bpmEvent.Tick == 0 && bpmEvent.Sequence == 0 && bpmEvent.Bpm != 0)
@@ -107,7 +108,8 @@ internal static class BmsExtraChartProcessor
                 sampleEvent.Time,
                 originalNoteTimesByLane,
                 occupiedIntervalsByLane,
-                latestAddedNoteTimeByLane);
+                latestAddedNoteTimeByLane,
+                useStrictSpacing);
 
             if (lane < 0)
                 continue;
@@ -198,12 +200,7 @@ internal static class BmsExtraChartProcessor
     private static double getOccupiedEndTime(BmsHitObject note) =>
         note is BmsLongNote { Duration: > 0 } hold ? Math.BitIncrement(hold.EndTime) : note.GetEndTime();
 
-    private static int resolveDensityLevel(int noteCount, BmsExtraModeLevel selectedLevel) => selectedLevel switch
-    {
-        BmsExtraModeLevel.Level1 => noteCount >= 1000 ? 2 : 1,
-        BmsExtraModeLevel.Level2 => 2,
-        _ => noteCount >= 1200 ? 2 : noteCount >= 1000 ? 1 : 0,
-    };
+    private static int resolveDensityLevel(int noteCount) => noteCount >= 1200 ? 2 : noteCount >= 1000 ? 1 : 0;
 
     private static double getBeatFraction(int densityLevel) => densityLevel switch
     {
@@ -418,7 +415,8 @@ internal static class BmsExtraChartProcessor
         double time,
         double[][] originalNoteTimesByLane,
         (double Start, double End)[][] occupiedIntervalsByLane,
-        double?[] latestAddedNoteTimeByLane)
+        double?[] latestAddedNoteTimeByLane,
+        bool useStrictSpacing)
     {
         var doublePlay = legacyKeyMode >= 10;
         var lastLanePosition = doublePlay ? legacyKeyMode / 2 : legacyKeyMode;
@@ -469,7 +467,7 @@ internal static class BmsExtraChartProcessor
 
             return column >= 0
                    && candidateColumns.Contains(column)
-                   && isLaneAvailable(lane, time, spacing, originalNoteTimesByLane, latestAddedNoteTimeByLane)
+                   && isLaneAvailable(lane, time, spacing, originalNoteTimesByLane, latestAddedNoteTimeByLane, useStrictSpacing)
                    && !isOccupied(occupiedIntervalsByLane[lane], time);
         }
     }
@@ -490,9 +488,10 @@ internal static class BmsExtraChartProcessor
         return left > 0 && time <= intervals[left - 1].End;
     }
 
-    private static bool isLaneAvailable(int lane, double time, double spacing, double[][] originalNoteTimesByLane, double?[] latestAddedNoteTimeByLane)
+    private static bool isLaneAvailable(int lane, double time, double spacing, double[][] originalNoteTimesByLane,
+                                        double?[] latestAddedNoteTimeByLane, bool useStrictSpacing)
     {
-        if (latestAddedNoteTimeByLane[lane] is { } latestAddedTime && isTooClose(time, latestAddedTime, spacing))
+        if (latestAddedNoteTimeByLane[lane] is { } latestAddedTime && isTooClose(time, latestAddedTime, spacing, useStrictSpacing))
             return false;
 
         var noteTimes = originalNoteTimesByLane[lane];
@@ -502,18 +501,18 @@ internal static class BmsExtraChartProcessor
 
         index = ~index;
 
-        if (index > 0 && isTooClose(time, noteTimes[index - 1], spacing))
+        if (index > 0 && isTooClose(time, noteTimes[index - 1], spacing, useStrictSpacing))
             return false;
 
-        if (index < noteTimes.Length && isTooClose(time, noteTimes[index], spacing))
+        if (index < noteTimes.Length && isTooClose(time, noteTimes[index], spacing, useStrictSpacing))
             return false;
 
         return true;
     }
 
-    private static bool isTooClose(double firstTime, double secondTime, double spacing)
+    private static bool isTooClose(double firstTime, double secondTime, double spacing, bool useStrictSpacing)
     {
         var delta = Math.Abs(firstTime - secondTime);
-        return delta == 0 || Precision.DefinitelyBigger(spacing, delta);
+        return delta == 0 || (useStrictSpacing ? spacing > 0 && delta < spacing : Precision.DefinitelyBigger(spacing, delta));
     }
 }
