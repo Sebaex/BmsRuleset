@@ -234,7 +234,12 @@ public partial class BmsHitErrorMeter : HitErrorMeter
         if (judgement is BmsLongNoteJudgementResult longNoteResult)
         {
             foreach (var endpoint in longNoteResult.EndpointResults)
+            {
+                if (!shouldProcessEndpoint(longNoteResult, endpoint))
+                    continue;
+
                 processObservation(new BmsHitErrorTimingObservation(endpoint.TimeOffset, endpoint.Result));
+            }
 
             return;
         }
@@ -293,12 +298,22 @@ public partial class BmsHitErrorMeter : HitErrorMeter
         if (judgement is BmsLongNoteJudgementResult longNoteResult)
         {
             return longNoteResult.EndpointResults
+                .Where(endpoint => shouldProcessEndpoint(longNoteResult, endpoint))
                 .Select(endpoint => new BmsHitErrorTimingObservation(endpoint.TimeOffset, endpoint.Result))
                 .ToArray();
         }
 
         return [new BmsHitErrorTimingObservation(judgement.TimeOffset, judgement.Type)];
     }
+
+    private static bool isNormalLongNote(BmsLongNoteJudgementResult judgement)
+        => judgement.HitObject is BmsLongNote
+        {
+            Beatmap.LockedLongNoteMode: BmsLongNoteMode.Undefined or BmsLongNoteMode.LongNote
+        };
+
+    private static bool shouldProcessEndpoint(BmsLongNoteJudgementResult judgement, BmsLongNoteEndpointResult endpoint)
+        => !isNormalLongNote(judgement) || endpoint.Kind == BmsLongNoteEndpointKind.Head;
 
     internal static double? GetDisplayOffset(
         BmsHitErrorTimingObservation observation,

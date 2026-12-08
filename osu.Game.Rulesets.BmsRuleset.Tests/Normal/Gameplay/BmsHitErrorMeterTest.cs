@@ -32,10 +32,15 @@ public class BmsHitErrorMeterTest
         });
     }
 
-    [Test]
-    public void TestLongNoteUsesBothEndpointOffsets()
+    [TestCase(BmsLongNoteMode.Undefined)]
+    [TestCase(BmsLongNoteMode.LongNote)]
+    public void TestNormalLongNoteUsesHeadOffsetOnly(BmsLongNoteMode mode)
     {
-        var beatmap = new BmsBeatmap { LayoutVariant = BmsLayoutVariant.Bme7K };
+        var beatmap = new BmsBeatmap
+        {
+            LayoutVariant = BmsLayoutVariant.Bme7K,
+            LockedLongNoteMode = mode,
+        };
         var longNote = new BmsLongNote
         {
             Beatmap = beatmap,
@@ -54,12 +59,40 @@ public class BmsHitErrorMeterTest
 
         var observations = BmsHitErrorMeter.GetTimingObservations(result);
 
-        Assert.Multiple(() =>
+        Assert.That(observations, Is.EqualTo([new BmsHitErrorTimingObservation(-12, HitResult.Perfect)]));
+    }
+
+    [TestCase(BmsLongNoteMode.ChargeNote)]
+    [TestCase(BmsLongNoteMode.HellChargeNote)]
+    public void TestChargeLongNoteUsesBothEndpointOffsets(BmsLongNoteMode mode)
+    {
+        var beatmap = new BmsBeatmap
         {
-            Assert.That(observations, Has.Count.EqualTo(2));
-            Assert.That(observations[0], Is.EqualTo(new BmsHitErrorTimingObservation(-12, HitResult.Perfect)));
-            Assert.That(observations[1], Is.EqualTo(new BmsHitErrorTimingObservation(19, HitResult.Great)));
-        });
+            LayoutVariant = BmsLayoutVariant.Bme7K,
+            LockedLongNoteMode = mode,
+        };
+        var longNote = new BmsLongNote
+        {
+            Beatmap = beatmap,
+            StartTime = 1000,
+            Duration = 500,
+            Column = 1,
+        };
+        var result = new BmsLongNoteJudgementResult(longNote, longNote.CreateJudgement(),
+        [
+            new BmsLongNoteEndpointResult(longNote, BmsLongNoteEndpointKind.Head, 988, 1, HitResult.Perfect),
+            new BmsLongNoteEndpointResult(longNote, BmsLongNoteEndpointKind.Tail, 1519, 1, HitResult.Great),
+        ])
+        {
+            Type = HitResult.Great,
+        };
+
+        var observations = BmsHitErrorMeter.GetTimingObservations(result);
+
+        Assert.That(observations, Is.EqualTo([
+            new BmsHitErrorTimingObservation(-12, HitResult.Perfect),
+            new BmsHitErrorTimingObservation(19, HitResult.Great),
+        ]));
     }
 
     [TestCase(false, false, 0, -200, 200)]
