@@ -13,6 +13,7 @@ using osu.Framework.Screens;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Online.Spectator;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect;
 using osu.Game.Rulesets.Replays;
 using osu.Game.Scoring;
@@ -107,6 +108,7 @@ public static class BmsReplayPatcher
             harmony.Patch(performFromScreenTarget, prefix: new HarmonyMethod(performFromScreenPrefixMethod));
             harmony.Patch(spectatorHandleFrameTarget, prefix: new HarmonyMethod(spectatorHandleFramePrefixMethod));
             IsInstalled = true;
+            installManiaReplayPatch();
         }
         catch (Exception e)
         {
@@ -234,6 +236,55 @@ public static class BmsReplayPatcher
 
         replayFailIndicatorFailSampleField?.SetValue(__instance, new SkinnableSound());
         replayFailIndicatorTrackField?.SetValue(__instance, new TrackVirtual(0));
+    }
+
+    private static void installManiaReplayPatch()
+    {
+        try
+        {
+            var target = AccessTools.Method(typeof(ScoreManager), nameof(ScoreManager.GetScore), [typeof(IScoreInfo)]);
+            var postfix = AccessTools.Method(typeof(BmsReplayPatcher), nameof(maniaReplayPostfix));
+
+            if (target == null || postfix == null)
+            {
+                BmsLogger.Log("Mania replay conversion is unavailable because its ScoreManager hook could not be found.", LogLevel.Important);
+                return;
+            }
+
+            new Harmony(harmony_id + ".Mania").Patch(target, postfix: new HarmonyMethod(postfix));
+        }
+        catch (Exception e)
+        {
+            BmsLogger.Error(e, "Failed to install optional Mania replay conversion.");
+        }
+    }
+
+    private static void maniaReplayPostfix(IScoreInfo scoreInfo, Func<BeatmapManager> ___beatmaps, ref Score? __result)
+    {
+        if (scoreInfo is not ScoreInfo requested
+            || !BmsLocalScores.IsManiaPlaybackRequest(requested)
+            || __result is not { } native)
+            return;
+
+        if (native.ScoreInfo.Ruleset.OnlineID != 3)
+        {
+            BmsLogger.Log("The requested Mania replay did not resolve to a Mania score.", LogLevel.Important);
+            __result = null;
+            return;
+        }
+
+        if (requested.BeatmapInfo == null)
+        {
+            BmsLogger.Log("The Mania replay cannot be converted because its beatmap is unavailable.", LogLevel.Important);
+            __result = null;
+            return;
+        }
+
+        var beatmap = ___beatmaps().GetWorkingBeatmap(requested.BeatmapInfo).Beatmap;
+        __result = BmsManiaReplay.Convert(native, requested, beatmap);
+
+        if (__result == null)
+            BmsLogger.Log("The Mania replay is incompatible with BMS playback.", LogLevel.Important);
     }
 
     // Rapid screen changes can leave MainMenu's logo proxy pending when its arriving animation runs again.

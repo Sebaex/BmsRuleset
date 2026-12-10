@@ -247,7 +247,8 @@ public partial class BmsDrawableRuleset : DrawableRuleset<BmsHitObject>
             realm,
             scoreManager,
             beatmapManager,
-            Config as BmsRulesetConfigManager);
+            Config as BmsRulesetConfigManager,
+            action => Schedule(action));
 
         Overlays.Add(StageHudController);
         ((BmsInputManager)KeyBindingInputManager).ConfigureInputMods(Mods);

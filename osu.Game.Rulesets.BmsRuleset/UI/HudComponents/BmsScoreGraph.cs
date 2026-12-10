@@ -125,6 +125,8 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     private readonly Dictionary<HitResult, JudgementCountTexts> judgementCountTexts = [];
 
     private BmsScoreProcessor? scoreProcessor;
+    private BmsScoreGraphDifferenceProvider? differenceProvider;
+    private bool providerPersonalBestApplied;
     private readonly Bindable<BmsScoreGraphTargetMode> targetMode = new(BmsScoreGraphTargetMode.NextRank);
     private readonly Bindable<double> customTargetPercentage = new(0.9);
     private int maximumExScore = 2000;
@@ -355,11 +357,10 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
         personalBestJudgementProgress.SetProgression([]);
 
         updateRankLines();
-        if ((drawableRuleset as BmsDrawableRuleset)?.ScoreGraphDifferenceProvider is { IsInitialised: true } differenceProvider)
+        if ((drawableRuleset as BmsDrawableRuleset)?.ScoreGraphDifferenceProvider is { IsInitialised: true } provider)
         {
-            personalBestFinalScore = differenceProvider.PersonalBestFinalScore;
-            personalBestProgression = differenceProvider.PersonalBestProgression;
-            personalBestJudgementProgress.SetProgression(CreateJudgementProgression(differenceProvider.PersonalBestJudgementEvents));
+            differenceProvider = provider;
+            applyProviderPersonalBest();
         }
         else
         {
@@ -378,6 +379,9 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
     protected override void Update()
     {
         base.Update();
+
+        if (differenceProvider?.HasLoadedPersonalBest == true && !providerPersonalBestApplied)
+            applyProviderPersonalBest();
 
         if (scoreProcessor == null)
             return;
@@ -410,6 +414,18 @@ public sealed partial class BmsScoreGraph : BmsHudComponent
         }
 
         currentDisplayValid = true;
+    }
+
+    private void applyProviderPersonalBest()
+    {
+        if (differenceProvider == null)
+            return;
+
+        personalBestFinalScore = differenceProvider.PersonalBestFinalScore;
+        personalBestProgression = differenceProvider.PersonalBestProgression;
+        personalBestJudgementProgress.SetProgression(CreateJudgementProgression(differenceProvider.PersonalBestJudgementEvents));
+        providerPersonalBestApplied = differenceProvider.HasLoadedPersonalBest;
+        updateTarget();
     }
 
     private void loadPersonalBest()

@@ -30,10 +30,26 @@ internal static class BmsReplaySimulation
         BmsBeatmap beatmap, Replay replay, ScoreInfo source, CancellationToken cancellationToken = default,
         IReadOnlyList<BmsGaugeStateSnapshot>? courseGaugeStates = null, BmsGaugeProfileFamily? courseGaugeProfileFamily = null)
     {
+        var result = run(beatmap, replay, source, cancellationToken, courseGaugeStates, courseGaugeProfileFamily, populateScore: false);
+        return (result.Judgements, result.Gauges);
+    }
+
+    internal static BmsReplaySimulationResult RunWithScore(
+        BmsBeatmap beatmap, Replay replay, ScoreInfo source, CancellationToken cancellationToken = default,
+        IReadOnlyList<BmsGaugeStateSnapshot>? courseGaugeStates = null, BmsGaugeProfileFamily? courseGaugeProfileFamily = null)
+        => run(beatmap, replay, source, cancellationToken, courseGaugeStates, courseGaugeProfileFamily, populateScore: true);
+
+    private static BmsReplaySimulationResult run(
+        BmsBeatmap beatmap, Replay replay, ScoreInfo source, CancellationToken cancellationToken,
+        IReadOnlyList<BmsGaugeStateSnapshot>? courseGaugeStates, BmsGaugeProfileFamily? courseGaugeProfileFamily, bool populateScore)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var frames = replay.Frames.OfType<BmsReplayFrame>().OrderBy(frame => frame.Time).ToArray();
-        if (!replay.HasReceivedAllFrames || frames.Length == 0 || frames.Any(frame => !double.IsFinite(frame.Time)))
-            throw new ArgumentException(@"A complete BMS input replay with finite timestamps is required.", nameof(replay));
+        var invalidTimestamps = frames.Count(frame => !double.IsFinite(frame.Time));
+        if (!replay.HasReceivedAllFrames || frames.Length == 0 || invalidTimestamps > 0)
+            throw new ArgumentException(
+                $"A complete BMS input replay with finite timestamps is required (complete={replay.HasReceivedAllFrames}, totalFrames={replay.Frames.Count}, bmsFrames={frames.Length}, invalidTimestamps={invalidTimestamps}).",
+                nameof(replay));
 
         var mods = source.Mods.Select(mod => mod.DeepClone()).ToArray();
         using var windows = BmsJudgementProfileProvider.UseWindowMods(mods.OfType<IApplicableToJudgementWindow>().ToArray());
@@ -73,7 +89,24 @@ internal static class BmsReplaySimulation
             clock.ProcessFrame();
         }, cancellationToken);
 
-        return (score.JudgementEvents, health.GaugeHistory);
+        var populatedScore = populateScore ? source.DeepClone() : source;
+        var passed = true;
+        var finalGaugeType = BmsGaugeType.Normal;
+
+        if (populateScore)
+        {
+            passed = health.HasPassedAtEnd();
+            populatedScore.Passed = true;
+            score.PopulateScore(populatedScore);
+            health.PopulateScore(populatedScore);
+
+            if (!passed)
+                score.FailScore(populatedScore);
+
+            finalGaugeType = health.WorstGaugeType;
+        }
+
+        return new BmsReplaySimulationResult(populatedScore, score.JudgementEvents, health.GaugeHistory, finalGaugeType, passed);
     }
 
     internal static void AdvanceTo(BmsBeatmap beatmap, Replay replay, IReadOnlyList<Mod> mods, BmsJudgementEngine engine,
@@ -142,6 +175,13 @@ internal static class BmsReplaySimulation
                 engine.QueueInput(inputTime, index, down, BmsKeyBindingConfiguration.IsReverseScratch(action));
         }
     }
+
+    internal sealed record BmsReplaySimulationResult(
+        ScoreInfo ScoreInfo,
+        IReadOnlyList<BmsJudgementEvent> Judgements,
+        IReadOnlyList<BmsGaugeHistoryEvent> Gauges,
+        BmsGaugeType FinalGaugeType,
+        bool Passed);
 
     private sealed class SimulationOutput(BmsScoreProcessor score, BmsHealthProcessor health) : IBmsJudgementOutput
     {

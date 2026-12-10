@@ -20,7 +20,8 @@ internal partial class BmsResultOverview : CompositeDrawable
     private readonly Container accuracyComboContent;
     private readonly Container timingContent;
     private readonly Container judgementsContent;
-    private readonly BmsResultSoloHeader? soloHeader;
+    private readonly Container? soloHeaderContainer;
+    private BmsResultSoloHeader? soloHeader;
     private Vector2 lastLayoutSize;
 
     internal ScoreInfo Score { get; private set; } = null!;
@@ -35,7 +36,13 @@ internal partial class BmsResultOverview : CompositeDrawable
             {
                 new Drawable[]
                 {
-                    header == null ? soloHeader = new BmsResultSoloHeader(score) : new BmsResultSection(header),
+                    header == null
+                        ? soloHeaderContainer = new Container
+                        {
+                            RelativeSizeAxes = Axes.Both,
+                            Child = soloHeader = new BmsResultSoloHeader(score),
+                        }
+                        : new BmsResultSection(header),
                 },
                 new Drawable[] { new BmsResultSection(exScoreContent = new Container { RelativeSizeAxes = Axes.Both }) },
                 new Drawable[] { new BmsResultSection(accuracyComboContent = new Container { RelativeSizeAxes = Axes.Both }) },
@@ -49,6 +56,9 @@ internal partial class BmsResultOverview : CompositeDrawable
     internal void SetScore(ScoreInfo score, IReadOnlyList<HitEvent>? hitEvents = null)
     {
         Score = score;
+        if (soloHeaderContainer != null)
+            soloHeaderContainer.Child = soloHeader = new BmsResultSoloHeader(score);
+
         var maximum = BmsExScore.Calculate(score.MaximumStatistics);
         var totalJudgements = results.Sum(result => score.Statistics.GetValueOrDefault(result));
         exScoreContent.Child = createExScore(BmsExScore.Calculate(score, maximum), maximum);

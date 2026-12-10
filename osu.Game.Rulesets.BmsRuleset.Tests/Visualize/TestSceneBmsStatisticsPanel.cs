@@ -12,10 +12,14 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
 using osu.Framework.Timing;
+using osu.Game.Beatmaps;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods.Gauge;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.UI.Result.Statistic;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -279,6 +283,60 @@ public partial class TestSceneBmsStatisticsPanel : OsuTestScene
         AddStep("finish statistics calculation", () => panel.Requests[0].Completion.SetResult(data(3)));
         AddUntilStep("overview displays calculated timing", () => panel.ChildrenOfType<BmsResultFastSlow>().Single().SlowCount == 3);
         AddAssert("score retains its original timing data", () => score.HitEvents, () => Is.Empty);
+    }
+
+    [Test]
+    public void TestManiaOverviewUsesOnlyTheProjectedBmsScore()
+    {
+        DeferredStatisticsPanel panel = null!;
+        ScoreInfo playbackScore = null!;
+        ScoreInfo projectedScore = null!;
+
+        AddStep("load projected Mania score", () =>
+        {
+            playbackScore = maniaPlaybackScore();
+            projectedScore = new ScoreInfo(playbackScore.BeatmapInfo, new BmsRuleset().RulesetInfo)
+            {
+                Accuracy = 1,
+                Passed = true,
+                Rank = ScoreRank.X,
+                Mods = [new BmsModGaugeAutoShift(), new BmsModHideScratch()],
+            };
+            Child = panel = new DeferredStatisticsPanel(true)
+            {
+                RelativeSizeAxes = Axes.Both,
+                Score = { Value = playbackScore },
+            };
+        });
+        AddUntilStep("projection requested", () => panel.Requests.Count == 1);
+        AddStep("complete with projected score", () => panel.Requests[0].Completion.SetResult(data(1) with { ProjectedScore = projectedScore }));
+        AddUntilStep("projected overview displayed", () => panel.ChildrenOfType<BmsResultOverview>().Any());
+        AddAssert("overview uses BMS projection", () => panel.ChildrenOfType<BmsResultOverview>().Single().Score, () => Is.SameAs(projectedScore));
+        AddAssert("source Mania score remains unchanged", () => playbackScore.Accuracy, () => Is.EqualTo(0.25));
+    }
+
+    [Test]
+    public void TestUnavailableManiaProjectionDoesNotShowNativeStatistics()
+    {
+        DeferredStatisticsPanel panel = null!;
+
+        AddStep("load Mania score with unavailable projection", () => Child = panel = new DeferredStatisticsPanel(true)
+        {
+            RelativeSizeAxes = Axes.Both,
+            Score = { Value = maniaPlaybackScore() },
+        });
+        AddUntilStep("projection requested", () => panel.Requests.Count == 1);
+        AddStep("complete without projected score", () => panel.Requests[0].Completion.SetResult(data(3)));
+        AddUntilStep("unavailable message replaces charts", () => contentFor(panel).Child is not BmsResultStatisticsGrid);
+        AddAssert("native score overview remains hidden", () => panel.ChildrenOfType<BmsResultOverview>(), () => Is.Empty);
+    }
+
+    private static ScoreInfo maniaPlaybackScore()
+    {
+        var maniaRuleset = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var beatmapInfo = new BeatmapInfo(maniaRuleset, new BeatmapDifficulty { CircleSize = 7 });
+        var score = new ScoreInfo(beatmapInfo, maniaRuleset) { Accuracy = 0.25, Mods = [new BmsModGaugeAutoShift(), new BmsModHideScratch()] };
+        return BmsLocalScores.ForPlayback(score, new BmsRuleset().RulesetInfo);
     }
 
     private static Container contentFor(BmsStatisticsPanel panel) =>

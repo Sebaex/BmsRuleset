@@ -16,6 +16,8 @@ using osu.Game.Database;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Leaderboards;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
+using osu.Game.Rulesets.BmsRuleset.UI.Result.Statistic;
 using osu.Game.Rulesets.BmsRuleset.UI.Ranking;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Lamp;
 using osu.Game.Rulesets.Mods;
@@ -51,6 +53,12 @@ internal partial class BmsPanelLocalRankDisplay : CompositeDrawable
 
     [Resolved]
     private RealmAccess realm { get; set; } = null!;
+
+    [Resolved]
+    private ScoreManager scoreManager { get; set; } = null!;
+
+    [Resolved]
+    private BeatmapManager beatmapManager { get; set; } = null!;
 
     private readonly IBindable<APIUser> localUser = new Bindable<APIUser>();
 
@@ -192,23 +200,47 @@ internal partial class BmsPanelLocalRankDisplay : CompositeDrawable
         var token = cancellation.Token;
         var generation = scoreQueryGeneration;
 
-        Task.Run(() => realm.Run(r =>
+        Task.Run(async () =>
         {
-            var scores = r.All<ScoreInfo>()
+            var scores = realm.Run(r => r.All<ScoreInfo>()
                 .Where(s => s.BeatmapHash == beatmapHash && !s.DeletePending)
                 .AsEnumerable()
                 .Where(s => s.UserID == userId || s.UserID <= 1)
-                .Where(s => s.Ruleset.ShortName == rulesetShortName)
-                .ToArray();
+                .ToArray()
+                .Select(s => s.Detach())
+                .ToArray());
 
             if (rulesetShortName == Constant.SHORT_NAME && mods != null)
             {
-                var selection = select(scores, mods);
+                var candidates = scores.ForRuleset(rulesetShortName, currentBeatmap).ToArray();
+                var projectedScores = new List<ScoreInfo>();
+
+                foreach (var candidate in candidates)
+                {
+                    token.ThrowIfCancellationRequested();
+
+                    candidate.BeatmapInfo ??= currentBeatmap;
+
+                    if (candidate.Ruleset.OnlineID != 3)
+                    {
+                        projectedScores.Add(candidate);
+                        continue;
+                    }
+
+                    var data = await BmsManiaScoreProjection.LoadAsync(candidate, scoreManager, beatmapManager, token).ConfigureAwait(false);
+                    if (data?.ProjectedScore is not { } projectedScore)
+                        continue;
+
+                    projectedScores.Add(projectedScore);
+                }
+
+                var selection = select(projectedScores, mods);
                 return (selection.Rank, Lamp: (BmsLamp?)BmsLampCalculator.Calculate(selection.Score));
             }
 
-            return (scores.MaxBy(info => (info.TotalScore, -info.Date.UtcDateTime.Ticks))?.Rank, Lamp: null);
-        }), token).ContinueWith(task => Scheduler.Add(() =>
+            var matchingScores = scores.Where(info => info.Ruleset.ShortName == rulesetShortName);
+            return (matchingScores.MaxBy(info => (info.TotalScore, -info.Date.UtcDateTime.Ticks))?.Rank, Lamp: null);
+        }, token).ContinueWith(task => Scheduler.Add(() =>
         {
             if (IsDisposed || generation != scoreQueryGeneration || token.IsCancellationRequested)
                 return;

@@ -10,6 +10,7 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
+using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -18,6 +19,7 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.Localisation;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Replays;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Lamp;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -35,6 +37,12 @@ internal partial class BmsResultComparisonPopover : OsuPopover
 
     [Resolved]
     private RealmAccess realm { get; set; } = null!;
+
+    [Resolved]
+    private ScoreManager scoreManager { get; set; } = null!;
+
+    [Resolved]
+    private BeatmapManager beatmapManager { get; set; } = null!;
 
     internal BmsResultComparisonPopover(ScoreInfo score)
     {
@@ -94,28 +102,54 @@ internal partial class BmsResultComparisonPopover : OsuPopover
         _ = loadComparisonAsync(cancellation.Token);
     }
 
-    protected virtual Task<ScoreInfo?> LoadBestScoreAsync() => realm.RunAsync(r =>
+    protected virtual async Task<ScoreInfo?> LoadBestScoreAsync()
     {
         if (string.IsNullOrEmpty(score.BeatmapHash))
             return null;
 
+        var includeMania = score.Ruleset.OnlineID == 3 || BmsLocalScores.IsManiaPlaybackRequest(score);
+        var includeBms = score.Ruleset.OnlineID == 3;
         // Re-imported copies may have a different local ID, but still represent the result being viewed.
-        var candidates = r.All<ScoreInfo>()
+        var scoreSources = await realm.RunAsync(r => r.All<ScoreInfo>()
             .Where(candidate => candidate.BeatmapHash == score.BeatmapHash && !candidate.DeletePending)
             .AsEnumerable()
             .Where(candidate =>
-                candidate.Ruleset.ShortName == score.Ruleset.ShortName
+                (candidate.Ruleset.ShortName == score.Ruleset.ShortName
+                 || includeMania && candidate.Ruleset.OnlineID == 3
+                 || includeBms && candidate.Ruleset.ShortName == Constant.SHORT_NAME)
                 && (candidate.UserID == score.UserID || candidate.UserID <= 1)
                 && candidate.Mods.All(mod => mod.UserPlayable)
                 && candidate.ID != score.ID
                 && (score.OnlineID <= 0 || candidate.OnlineID != score.OnlineID)
                 && (score.LegacyOnlineID <= 0 || candidate.LegacyOnlineID != score.LegacyOnlineID))
-            .ToArray();
+            .ToArray()
+            .Select(candidate => candidate.Detach())
+            .ToArray());
+
+        var candidates = new List<ScoreInfo>();
+        foreach (var source in scoreSources)
+        {
+            cancellation?.Token.ThrowIfCancellationRequested();
+
+            if (source.Ruleset.OnlineID != 3)
+            {
+                candidates.Add(source);
+                continue;
+            }
+
+            var projectedSource = new[] { source }.ForRuleset(Constant.SHORT_NAME, score.BeatmapInfo).FirstOrDefault();
+            if (projectedSource == null)
+                continue;
+
+            var data = await BmsManiaScoreProjection.LoadAsync(projectedSource, scoreManager, beatmapManager, cancellation?.Token ?? default).ConfigureAwait(false);
+            if (data?.ProjectedScore is { } projectedScore)
+                candidates.Add(projectedScore);
+        }
 
         var maximum = Math.Max(BmsExScore.Calculate(score.MaximumStatistics),
             candidates.Select(candidate => BmsExScore.Calculate(candidate.MaximumStatistics)).DefaultIfEmpty().Max());
         return BmsLampScoreSelector.SelectBest(candidates, score.Mods, maximum)?.DeepClone();
-    });
+    }
 
     private async Task loadComparisonAsync(CancellationToken token)
     {

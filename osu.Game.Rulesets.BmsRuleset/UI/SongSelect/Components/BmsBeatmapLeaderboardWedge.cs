@@ -32,6 +32,8 @@ using osu.Game.Online.API;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Online.Placeholders;
 using osu.Game.Overlays;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
+using osu.Game.Rulesets.BmsRuleset.UI.Result.Statistic;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens;
@@ -57,6 +59,12 @@ public partial class BmsBeatmapLeaderboardWedge : VisibilityContainer
 
     [Resolved]
     private RealmAccess realm { get; set; } = null!;
+
+    [Resolved]
+    private ScoreManager scoreManager { get; set; } = null!;
+
+    [Resolved]
+    private BeatmapManager beatmapManager { get; set; } = null!;
 
     [Resolved]
     private IBindable<WorkingBeatmap> beatmap { get; set; } = null!;
@@ -315,8 +323,34 @@ public partial class BmsBeatmapLeaderboardWedge : VisibilityContainer
     protected virtual Task<LeaderboardScores> LoadLocalScoresAsync(LeaderboardCriteria criteria, CancellationToken token)
     {
         var beatmapHash = criteria.Beatmap!.Hash;
-        return Task.Run(() => realm.Run(r => BmsLocalLeaderboardService.CreateScores(
-            r.All<ScoreInfo>().Where(s => s.BeatmapHash == beatmapHash && !s.DeletePending), criteria)), token);
+        return loadLocalScoresAsync(beatmapHash, criteria, token);
+    }
+
+    private async Task<LeaderboardScores> loadLocalScoresAsync(string beatmapHash, LeaderboardCriteria criteria, CancellationToken token)
+    {
+        var scores = await Task.Run(() => realm.Run(r => BmsLocalLeaderboardService.CreateScores(
+            r.All<ScoreInfo>().Where(s => s.BeatmapHash == beatmapHash && !s.DeletePending), criteria)), token).ConfigureAwait(false);
+        var projectedScores = new List<ScoreInfo>();
+
+        foreach (var score in scores.TopScores)
+        {
+            token.ThrowIfCancellationRequested();
+
+            if (score.Ruleset.OnlineID != 3)
+            {
+                projectedScores.Add(score);
+                continue;
+            }
+
+            var data = await BmsManiaScoreProjection.LoadAsync(score, scoreManager, beatmapManager, token).ConfigureAwait(false);
+            if (data?.ProjectedScore is not { } projectedScore)
+                continue;
+
+            projectedScores.Add(projectedScore);
+        }
+
+        var orderedScores = projectedScores.OrderByCriteria(criteria.Sorting).ToArray();
+        return LeaderboardScores.Success(orderedScores, orderedScores.Length, orderedScores.Length, null);
     }
 
     private async Task fetchLocalScoresAsync(LeaderboardCriteria criteria, CancellationToken token)

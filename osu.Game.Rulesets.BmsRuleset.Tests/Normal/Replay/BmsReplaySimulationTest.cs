@@ -222,6 +222,43 @@ public class BmsReplaySimulationTest
     }
 
     [Test]
+    public void RecalculatesBmsScoreFieldsWithoutMutatingTheSourceScore()
+    {
+        var beatmap = createBeatmap();
+        beatmap.HitObjects.Add(new BmsNote { Beatmap = beatmap, Column = 1, StartTime = 1000 });
+        var source = new ScoreInfo { Passed = true, Accuracy = 0.25, TotalScore = 123456, MaxCombo = 17 };
+        source.Statistics[HitResult.Great] = 42;
+        var data = BmsResultStatisticsData.Load(source, beatmap, createReplay(new BmsReplayFrame(1000, BmsAction.Key1)), default)!;
+
+        Assert.That(data.ProjectedScore, Is.Not.Null);
+        Assert.That(data.ProjectedScore!.Statistics[HitResult.Perfect], Is.EqualTo(1));
+        Assert.That(data.ProjectedScore.MaximumStatistics[HitResult.Perfect], Is.EqualTo(1));
+        Assert.That(data.ProjectedScore.Accuracy, Is.EqualTo(1));
+        Assert.That(data.ProjectedScore.MaxCombo, Is.EqualTo(1));
+        Assert.That(data.ProjectedScore.Rank, Is.EqualTo(ScoreRank.X));
+        Assert.That(data.ProjectedScore.Passed, Is.True);
+        Assert.That(data.FinalGaugeType, Is.EqualTo(BmsGaugeType.Normal));
+        Assert.That(source.Accuracy, Is.EqualTo(0.25));
+        Assert.That(source.TotalScore, Is.EqualTo(123456));
+        Assert.That(source.MaxCombo, Is.EqualTo(17));
+        Assert.That(source.Statistics[HitResult.Great], Is.EqualTo(42));
+    }
+
+    [Test]
+    public void MarksSimulatedGaugeFailureAsFailedScore()
+    {
+        var beatmap = createBeatmap();
+        beatmap.HitObjects.Add(new BmsNote { Beatmap = beatmap, Column = 1, StartTime = 1000 });
+        var source = new ScoreInfo { Ruleset = new BmsRuleset().RulesetInfo, Passed = true, Mods = [new BmsModHazardGauge()] };
+        var result = BmsReplaySimulation.RunWithScore(beatmap, createReplay(new BmsReplayFrame(0), new BmsReplayFrame(2000)), source);
+
+        Assert.That(result.Passed, Is.False);
+        Assert.That(result.ScoreInfo.Passed, Is.False);
+        Assert.That(result.ScoreInfo.Rank, Is.EqualTo(ScoreRank.F));
+        Assert.That(source.Passed, Is.True);
+    }
+
+    [Test]
     public void CourseChartsConsumeSimulatedDataWithoutWritingStageScores()
     {
         var beatmap = createBeatmap();

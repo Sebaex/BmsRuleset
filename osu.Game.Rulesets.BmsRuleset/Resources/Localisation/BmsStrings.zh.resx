@@ -244,6 +244,15 @@
   <data name="mod_hide_scratch" xml:space="preserve"><value>移除皿和对应轨道。</value></data>
   <data name="mod_invert" xml:space="preserve"><value>将每条轨道中除最后一个音符外的音符转换为长按音符，并在下一个音符前结束。</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>重新排列轨道。可指定轨道顺序，或随机生成一种排列。</value></data>
+  <data name="mod_mania_random_name" xml:space="preserve"><value>随机</value></data>
+  <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>
+  <data name="mod_mania_random" xml:space="preserve"><value>使用与 osu!mania Random 相同的种子按键排列。</value></data>
+  <data name="mod_mania_classic_name" xml:space="preserve"><value>经典</value></data>
+  <data name="mod_mania_classic_acronym" xml:space="preserve"><value>CL</value></data>
+  <data name="mod_mania_classic" xml:space="preserve"><value>保留 osu!mania Classic 标记，并使用 BMS 标准规则进行判定。</value></data>
+  <data name="mod_mania_difficulty_adjust_name" xml:space="preserve"><value>难度调整</value></data>
+  <data name="mod_mania_difficulty_adjust_acronym" xml:space="preserve"><value>DA</value></data>
+  <data name="mod_mania_difficulty_adjust" xml:space="preserve"><value>保留 osu!mania Difficulty Adjust 标记，并使用谱面原始难度和 BMS 标准判定。</value></data>
   <data name="mod_mirror" xml:space="preserve"><value>镜像翻转按键布局。</value></data>
   <data name="mod_note_random" xml:space="preserve"><value>逐音符随机排列。&#10;S-RANDOM 使用 40ms 防纵连窗口打乱每个音符。&#10;H-RANDOM 将窗口扩大至 100ms，以更混乱的排列为代价强力拆分纵连。</value></data>
   <data name="mod_no_good" xml:space="preserve"><value>将 GOOD 计为 BAD。</value></data>

@@ -245,6 +245,15 @@
   <data name="mod_hide_scratch" xml:space="preserve"><value>Remove scratch notes and scratch columns.</value></data>
   <data name="mod_invert" xml:space="preserve"><value>Converts each note except the last in each lane into a hold note that ends shortly before the next note.</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>Permutes lane columns. Set a custom lane order or let it generate a random permutation.</value></data>
+  <data name="mod_mania_random_name" xml:space="preserve"><value>Random</value></data>
+  <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>
+  <data name="mod_mania_random" xml:space="preserve"><value>Uses the same seeded key permutation as osu!mania Random.</value></data>
+  <data name="mod_mania_classic_name" xml:space="preserve"><value>Classic</value></data>
+  <data name="mod_mania_classic_acronym" xml:space="preserve"><value>CL</value></data>
+  <data name="mod_mania_classic" xml:space="preserve"><value>Retains the osu!mania Classic indicator while judging with normal BMS rules.</value></data>
+  <data name="mod_mania_difficulty_adjust_name" xml:space="preserve"><value>Difficulty Adjust</value></data>
+  <data name="mod_mania_difficulty_adjust_acronym" xml:space="preserve"><value>DA</value></data>
+  <data name="mod_mania_difficulty_adjust" xml:space="preserve"><value>Retains the osu!mania Difficulty Adjust indicator while using the original chart difficulty and normal BMS judgement.</value></data>
   <data name="mod_mirror" xml:space="preserve"><value>Mirrors the key layout.</value></data>
   <data name="mod_note_random" xml:space="preserve"><value>Per-note randomisation.&#x20;&#10;S-RANDOM shuffles every note with a 40ms anti-jack window.&#x20;&#10;H-RANDOM widens it to 100ms, aggressively breaking jacks at the cost of more chaotic patterns.</value></data>
   <data name="mod_no_good" xml:space="preserve"><value>GOOD counts as BAD.</value></data>

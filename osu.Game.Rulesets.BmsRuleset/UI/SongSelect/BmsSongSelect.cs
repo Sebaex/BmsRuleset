@@ -47,6 +47,7 @@ using osu.Game.Overlays.Mods;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Conversion;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.DifficultyTable;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.UI.Result;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Components;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Course;
@@ -1336,12 +1337,20 @@ public abstract partial class BmsSongSelect : ScreenWithBeatmapBackground, IKeyB
         {
             case ScorePresentType.Results:
                 Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
-                Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
 
-                this.Push(score.Ruleset.ShortName == Constant.SHORT_NAME ? new BmsResultsScreen(score) : new SoloResultsScreen(score));
+                var bmsScore = BmsLocalScores.ForPlayback(score, Ruleset.Value);
+                if (bmsScore.Ruleset.ShortName == Constant.SHORT_NAME)
+                {
+                    Debug.Assert(Ruleset.Value.Equals(bmsScore.Ruleset));
+                    this.Push(new BmsResultsScreen(bmsScore));
+                }
+                else
+                    this.Push(new SoloResultsScreen(score));
+
                 break;
 
             case ScorePresentType.Gameplay:
+                score = BmsLocalScores.ForPlayback(score, Ruleset.Value);
                 (game as OsuGame)?.PresentScore(score, presentType);
                 break;
         }
@@ -1359,10 +1368,7 @@ public abstract partial class BmsSongSelect : ScreenWithBeatmapBackground, IKeyB
 
         var beatmapInfo = workingBeatmap.BeatmapInfo;
 
-        // Don't change the local ruleset if the user is on another ruleset and is showing converted beatmaps.
-        // Eventually we probably want to check whether conversion is actually possible for the current ruleset.
-        var requiresRulesetSwitch = !beatmapInfo.Ruleset.Equals(Ruleset.Value)
-                                    && (beatmapInfo.Ruleset.OnlineID > 0 || !showConvertedBeatmaps.Value);
+        var requiresRulesetSwitch = ShouldSwitchRulesetForBeatmap(beatmapInfo, Ruleset.Value, showConvertedBeatmaps.Value);
 
         if (requiresRulesetSwitch)
         {
@@ -1377,6 +1383,19 @@ public abstract partial class BmsSongSelect : ScreenWithBeatmapBackground, IKeyB
 
             Logger.Log($"Completing {nameof(IHandlePresentBeatmap.PresentBeatmap)} with beatmap {workingBeatmap} (maintaining ruleset)");
         }
+    }
+
+    internal static bool ShouldSwitchRulesetForBeatmap(BeatmapInfo beatmapInfo, RulesetInfo currentRuleset, bool allowConvertedBeatmaps)
+    {
+        if (beatmapInfo.Ruleset.Equals(currentRuleset))
+            return false;
+
+        if (allowConvertedBeatmaps
+            && currentRuleset.ShortName == Constant.SHORT_NAME
+            && BmsForeignBeatmapConverterRegistry.FindConverter(beatmapInfo) != null)
+            return false;
+
+        return beatmapInfo.Ruleset.OnlineID > 0 || !allowConvertedBeatmaps;
     }
 
     #endregion

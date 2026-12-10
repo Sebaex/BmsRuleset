@@ -22,6 +22,8 @@ internal sealed record BmsResultStatisticsData(
 {
     internal IReadOnlyList<HitEvent> HitEvents { get; init; } = [];
 
+    internal IReadOnlyList<BmsJudgementEvent> Judgements { get; init; } = [];
+
     internal double GaugeDuration { get; init; }
 
     internal IReadOnlyList<BmsGaugeStateSnapshot> EndingGaugeStates { get; init; } = [];
@@ -29,6 +31,8 @@ internal sealed record BmsResultStatisticsData(
     internal double? FinalHealth { get; init; }
 
     internal BmsGaugeType? FinalGaugeType { get; init; }
+
+    internal ScoreInfo? ProjectedScore { get; init; }
 
     internal static BmsResultStatisticsData Create(ScoreInfo score, IBeatmap beatmap, IReadOnlyList<BmsGaugeHistoryEvent>? gauges = null,
                                                    bool truncateAtEnd = false)
@@ -44,11 +48,16 @@ internal sealed record BmsResultStatisticsData(
                 ? Create(score, beatmap, truncateAtEnd: truncateAtEnd)
                 : null;
 
-        var simulated = BmsReplaySimulation.Run(bmsBeatmap, replay, score, cancellationToken, courseGaugeStates, courseGaugeProfileFamily);
+        var simulated = BmsReplaySimulation.RunWithScore(bmsBeatmap, replay, score, cancellationToken, courseGaugeStates, courseGaugeProfileFamily);
         cancellationToken.ThrowIfCancellationRequested();
-        return create(score, beatmap,
+        return create(simulated.ScoreInfo, beatmap,
             BmsJudgementEventProjection.CreateTimingHitEvents(simulated.Judgements),
-            BmsJudgementEventProjection.CreateScoringHitEvents(simulated.Judgements), simulated.Gauges, truncateAtEnd);
+            BmsJudgementEventProjection.CreateScoringHitEvents(simulated.Judgements), simulated.Gauges, truncateAtEnd) with
+        {
+            ProjectedScore = simulated.ScoreInfo,
+            Judgements = simulated.Judgements,
+            FinalGaugeType = simulated.FinalGaugeType,
+        };
     }
 
     private static BmsResultStatisticsData create(ScoreInfo score, IBeatmap beatmap, IReadOnlyList<HitEvent> hitEvents,

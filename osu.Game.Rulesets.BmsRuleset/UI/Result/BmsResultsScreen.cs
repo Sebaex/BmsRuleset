@@ -67,6 +67,7 @@ internal partial class BmsResultsScreen : ScreenWithBeatmapBackground, IKeyBindi
     private Sample? popInSample;
     private PoolableSkinnableSample? rankApplauseSound;
     private bool skipExitTransition;
+    private bool hasEntered;
 
     internal BmsResultsScreen(ScoreInfo? score)
     {
@@ -208,6 +209,11 @@ internal partial class BmsResultsScreen : ScreenWithBeatmapBackground, IKeyBindi
     public override void OnEntering(ScreenTransitionEvent e)
     {
         base.OnEntering(e);
+        if (hasEntered)
+            StatisticsPanel.ReloadIfIncomplete();
+        else
+            hasEntered = true;
+
         ApplyToBackground(background =>
         {
             background.BlurAmount.Value = 10;

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using osu.Framework.Bindables;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
@@ -12,6 +14,7 @@ using osu.Game.Rulesets.BmsRuleset.Gameplay.Replays;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring.Events;
 using osu.Game.Rulesets.BmsRuleset.UI.Ranking;
+using osu.Game.Rulesets.BmsRuleset.UI.Result.Statistic;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Lamp;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play;
@@ -27,6 +30,7 @@ internal sealed class BmsScoreGraphDifferenceProvider : IDisposable
     internal int[] PersonalBestProgression { get; private set; } = [];
     internal IReadOnlyList<BmsJudgementEvent> PersonalBestJudgementEvents { get; private set; } = [];
     internal bool IsInitialised { get; private set; }
+    internal bool HasLoadedPersonalBest { get; private set; }
 
     private readonly Bindable<BmsScoreGraphTargetMode> targetMode = new(BmsScoreGraphTargetMode.NextRank);
     private readonly Bindable<double> customTargetPercentage = new(0.9);
@@ -37,6 +41,8 @@ internal sealed class BmsScoreGraphDifferenceProvider : IDisposable
     private int currentScore;
     private int judgedEvents;
     private long displayedStatisticsVersion = -1;
+    private CancellationTokenSource? personalBestCancellation;
+    private Action<Action>? schedule;
 
     internal void Initialise(
         GameplayState? gameplayState,
@@ -44,7 +50,8 @@ internal sealed class BmsScoreGraphDifferenceProvider : IDisposable
         RealmAccess? realm,
         ScoreManager? scoreManager,
         BeatmapManager? beatmapManager,
-        BmsRulesetConfigManager? config)
+        BmsRulesetConfigManager? config,
+        Action<Action>? schedule = null)
     {
         if (IsInitialised)
             throw new InvalidOperationException("The score graph difference provider has already been initialised.");
@@ -66,10 +73,15 @@ internal sealed class BmsScoreGraphDifferenceProvider : IDisposable
             totalScoringEvents = maximumExScore / 2;
         }
 
-        loadPersonalBest(gameplayState, realm, scoreManager, beatmapManager);
+        this.schedule = schedule;
         IsInitialised = true;
         updateTarget();
         Update();
+        if (gameplayState != null && realm != null && scoreManager != null && maximumExScore > 0)
+        {
+            personalBestCancellation = new CancellationTokenSource();
+            _ = loadPersonalBestAsync(gameplayState, realm, scoreManager, beatmapManager, personalBestCancellation.Token);
+        }
     }
 
     internal void Update()
@@ -85,56 +97,114 @@ internal sealed class BmsScoreGraphDifferenceProvider : IDisposable
 
     public void Dispose()
     {
+        personalBestCancellation?.Cancel();
+        personalBestCancellation?.Dispose();
+        personalBestCancellation = null;
         targetMode.UnbindAll();
         customTargetPercentage.UnbindAll();
     }
 
-    private void loadPersonalBest(GameplayState? gameplayState, RealmAccess? realm, ScoreManager? scoreManager, BeatmapManager? beatmapManager)
+    private async Task loadPersonalBestAsync(GameplayState gameplayState, RealmAccess realm, ScoreManager scoreManager, BeatmapManager? beatmapManager,
+                                             CancellationToken cancellationToken)
     {
-        if (gameplayState == null || realm == null || scoreManager == null || maximumExScore <= 0)
-            return;
-
         try
         {
             var beatmapHash = gameplayState.Score.ScoreInfo.BeatmapHash;
             var rulesetShortName = gameplayState.Ruleset.RulesetInfo.ShortName;
             var localUserId = gameplayState.Score.ScoreInfo.UserID;
 
-            var scores = realm.Run(r => r.All<ScoreInfo>()
+            var sources = await Task.Run(() => realm.Run(r => r.All<ScoreInfo>()
                 .Where(score => score.BeatmapHash == beatmapHash && !score.DeletePending)
                 .ToArray()
-                .Where(score => score.Ruleset.ShortName == rulesetShortName)
+                .Where(score => score.Ruleset.ShortName == rulesetShortName
+                                || rulesetShortName == Constant.SHORT_NAME && score.Ruleset.OnlineID == 3)
                 .Where(score => score.UserID == localUserId || score.UserID <= 1)
-                .Select(score => score.DeepClone())
-                .ToArray());
+                .Select(score => score.Detach())
+                .ToArray()), cancellationToken).ConfigureAwait(false);
+            var scores = new List<ScoreInfo>();
+            var maniaStatistics = new Dictionary<Guid, BmsResultStatisticsData>();
 
-            var personalBest = BmsLampScoreSelector.SelectBest(scores, gameplayState.Mods, maximumExScore);
-
-            if (personalBest == null)
-                return;
-
-            PersonalBestFinalScore = BmsExScore.Calculate(personalBest, maximumExScore);
-
-            var scoreWithReplay = scoreManager.GetScore(personalBest);
-
-            if (scoreWithReplay == null)
-                return;
-
-            var replay = scoreWithReplay.Replay;
-            if (beatmapManager != null && replay.HasReceivedAllFrames && replay.Frames.Count > 0)
+            foreach (var source in sources)
             {
-                var mods = scoreWithReplay.ScoreInfo.Mods;
-                using var windows = BmsJudgementProfileProvider.UseWindowMods(mods.OfType<IApplicableToJudgementWindow>().ToArray());
-                var beatmap = beatmapManager.GetWorkingBeatmap(personalBest.BeatmapInfo).GetPlayableBeatmap(personalBest.Ruleset, mods);
-                if (beatmap is BmsBeatmap bmsBeatmap)
-                    PersonalBestJudgementEvents = BmsReplaySimulation.Run(bmsBeatmap, replay, scoreWithReplay.ScoreInfo).Judgements;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (source.Ruleset.OnlineID != 3)
+                {
+                    scores.Add(source);
+                    continue;
+                }
+
+                if (beatmapManager == null)
+                    continue;
+
+                var projectedSource = new[] { source }.ForRuleset(rulesetShortName, gameplayState.Score.ScoreInfo.BeatmapInfo).FirstOrDefault();
+                if (projectedSource == null)
+                    continue;
+
+                var data = await BmsManiaScoreProjection.LoadAsync(projectedSource, scoreManager, beatmapManager, cancellationToken).ConfigureAwait(false);
+                if (data?.ProjectedScore is not { } projectedScore)
+                    continue;
+
+                scores.Add(projectedScore);
+                maniaStatistics[projectedScore.ID] = data;
             }
 
-            PersonalBestProgression = BmsExScore.CreateProgression(PersonalBestJudgementEvents);
+            var personalBest = BmsLampScoreSelector.SelectBest(scores, gameplayState.Mods, maximumExScore);
+            if (personalBest == null)
+            {
+                dispatch(() => HasLoadedPersonalBest = true);
+                return;
+            }
+
+            var finalScore = BmsExScore.Calculate(personalBest, maximumExScore);
+            IReadOnlyList<BmsJudgementEvent> judgementEvents = [];
+
+            if (maniaStatistics.TryGetValue(personalBest.ID, out var projectedStatistics))
+                judgementEvents = projectedStatistics.Judgements;
+            else
+            {
+                var scoreWithReplay = await Task.Run(() => scoreManager.GetScore(personalBest), cancellationToken).ConfigureAwait(false);
+                if (scoreWithReplay != null)
+                {
+                    var replay = scoreWithReplay.Replay;
+                    if (beatmapManager != null && replay.HasReceivedAllFrames && replay.Frames.Count > 0)
+                    {
+                        var mods = scoreWithReplay.ScoreInfo.Mods;
+                        using var windows = BmsJudgementProfileProvider.UseWindowMods(mods.OfType<IApplicableToJudgementWindow>().ToArray());
+                        var beatmap = beatmapManager.GetWorkingBeatmap(personalBest.BeatmapInfo).GetPlayableBeatmap(personalBest.Ruleset, mods, cancellationToken);
+                        if (beatmap is BmsBeatmap bmsBeatmap)
+                            judgementEvents = BmsReplaySimulation.Run(bmsBeatmap, replay, scoreWithReplay.ScoreInfo, cancellationToken).Judgements;
+                    }
+                }
+            }
+
+            var progression = BmsExScore.CreateProgression(judgementEvents);
+            dispatch(() =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return;
+
+                PersonalBestFinalScore = finalScore;
+                PersonalBestJudgementEvents = judgementEvents;
+                PersonalBestProgression = progression;
+                HasLoadedPersonalBest = true;
+                updateTarget();
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception exception)
         {
             BmsLogger.Error(exception, "Failed to load the BMS score graph personal best.");
+        }
+
+        void dispatch(Action action)
+        {
+            if (schedule == null)
+                action();
+            else
+                schedule(action);
         }
     }
 

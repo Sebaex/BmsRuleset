@@ -4,7 +4,10 @@ using NUnit.Framework;
 using osu.Game.Beatmaps;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods.Gauge;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect;
+using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Lamp;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 
@@ -122,6 +125,112 @@ public class BmsLocalLeaderboardServiceTest
             LeaderboardSortMode.Score);
 
         Assert.That(selected, Is.EqualTo([matching]));
+    }
+
+    [TestCase(7, true)]
+    [TestCase(8, false)]
+    [TestCase(4, false)]
+    public void TestIncludesOnlyConvertibleMania7KScoresWithDefaultMods(int keys, bool included)
+    {
+        var mania = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var beatmap = new BeatmapInfo(mania, new BeatmapDifficulty { CircleSize = keys }) { Hash = "target-hash" };
+        var native = new ScoreInfo(beatmap, mania) { TotalScore = 900_000 };
+
+        var selected = BmsLocalLeaderboardService.SelectScores(
+            [native],
+            beatmap.Hash,
+            Constant.SHORT_NAME,
+            null,
+            LeaderboardSortMode.Score,
+            beatmap);
+
+        Assert.That(selected.Length, Is.EqualTo(included ? 1 : 0));
+        Assert.That(native.Mods, Is.Empty);
+
+        if (!included)
+            return;
+
+        var projected = selected.Single();
+        Assert.That(projected, Is.Not.SameAs(native));
+        Assert.That(projected.ID, Is.EqualTo(native.ID));
+        Assert.That(projected.Ruleset, Is.EqualTo(mania));
+        Assert.That(projected.Mods.Count(mod => mod is BmsModGaugeAutoShift), Is.EqualTo(1));
+        Assert.That(projected.Mods.Count(mod => mod is BmsModHideScratch), Is.EqualTo(1));
+
+        var playback = BmsLocalScores.ForPlayback(projected, new BmsRuleset().RulesetInfo);
+        Assert.That(playback, Is.Not.SameAs(projected));
+        Assert.That(playback.Ruleset.ShortName, Is.EqualTo(Constant.SHORT_NAME));
+        Assert.That(playback.Mods.Select(mod => mod.GetType()), Is.EqualTo(new[] { typeof(BmsModGaugeAutoShift), typeof(BmsModHideScratch) }));
+        Assert.That(BmsLocalScores.IsManiaPlaybackRequest(playback), Is.True);
+
+        var nativeBmsScore = score("target-hash", Constant.SHORT_NAME, 900_000, beatmap, new BmsModGaugeAutoShift(), new BmsModHideScratch());
+        Assert.That(BmsLocalScores.IsManiaPlaybackRequest(nativeBmsScore), Is.False);
+        Assert.That(projected.Ruleset, Is.EqualTo(mania));
+        Assert.That(native.Mods, Is.Empty);
+    }
+
+    [Test]
+    public void TestProjectedManiaScoresMatchTheirDefaultModsFilter()
+    {
+        var mania = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var beatmap = new BeatmapInfo(mania, new BeatmapDifficulty { CircleSize = 7 }) { Hash = "target-hash" };
+        var native = new ScoreInfo(beatmap, mania);
+
+        var selected = BmsLocalLeaderboardService.SelectScores(
+            [native],
+            beatmap.Hash,
+            Constant.SHORT_NAME,
+            [new BmsModGaugeAutoShift(), new BmsModHideScratch()],
+            LeaderboardSortMode.Score,
+            beatmap);
+
+        Assert.That(selected, Has.Length.EqualTo(1));
+        Assert.That(native.Mods, Is.Empty);
+    }
+
+    [Test]
+    public void TestPlaybackWrapsConvertibleManiaScoreWithoutPresentationMods()
+    {
+        var mania = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var beatmap = new BeatmapInfo(mania, new BeatmapDifficulty { CircleSize = 7 });
+        var native = new ScoreInfo(beatmap, mania);
+
+        var playback = BmsLocalScores.ForPlayback(native, new BmsRuleset().RulesetInfo);
+
+        Assert.That(playback, Is.Not.SameAs(native));
+        Assert.That(playback.Ruleset.ShortName, Is.EqualTo(Constant.SHORT_NAME));
+        Assert.That(playback.Mods.Select(mod => mod.GetType()), Is.EqualTo(new[] { typeof(BmsModGaugeAutoShift), typeof(BmsModHideScratch) }));
+        Assert.That(BmsLocalScores.IsManiaPlaybackRequest(playback), Is.True);
+        Assert.That(native.Ruleset, Is.EqualTo(mania));
+        Assert.That(native.Mods, Is.Empty);
+    }
+
+    [Test]
+    public void TestProjectedScoreKeepsBmsDisplayRulesetAndManiaReplayIdentity()
+    {
+        var mania = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var bmsRuleset = new BmsRuleset().RulesetInfo;
+        var beatmap = new BeatmapInfo(mania, new BeatmapDifficulty { CircleSize = 7 });
+        var native = new ScoreInfo(beatmap, mania);
+        var playback = BmsLocalScores.ForPlayback(native, bmsRuleset);
+        var simulated = new ScoreInfo(beatmap, bmsRuleset)
+        {
+            Rank = ScoreRank.B,
+            Mods = [new BmsModGaugeAutoShift(), new BmsModHideScratch(), new BmsModEasyGauge()],
+        };
+
+        var projected = BmsLocalScores.ForProjection(simulated, playback);
+
+        Assert.That(projected.Ruleset, Is.EqualTo(bmsRuleset));
+        Assert.That(projected.Mods.Select(mod => mod.GetType()), Is.EqualTo(new[] { typeof(BmsModGaugeAutoShift), typeof(BmsModHideScratch), typeof(BmsModEasyGauge) }));
+        Assert.That(BmsLampCalculator.Calculate(projected), Is.EqualTo(BmsLamp.EasyClear));
+        Assert.That(BmsLocalScores.GetManiaRuleset(projected), Is.EqualTo(mania));
+        Assert.That(BmsLocalScores.ForPlayback(projected, bmsRuleset), Is.SameAs(projected));
+        Assert.That(native.Ruleset, Is.EqualTo(mania));
+        Assert.That(native.Mods, Is.Empty);
+
+        var reprojected = BmsLocalScores.ForProjection(simulated, projected);
+        Assert.That(reprojected.Mods.OfType<BmsModGauge>().Count(), Is.EqualTo(1));
     }
 
     [Test]

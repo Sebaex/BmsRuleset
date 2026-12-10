@@ -850,6 +850,24 @@ public static class BmsStrings
 
     public static LocalisableString ModLaneRandom => get("mod_lane_random");
 
+    public static LocalisableString ModManiaRandomName => get("mod_mania_random_name");
+
+    public static LocalisableString ModManiaRandomAcronym => get("mod_mania_random_acronym");
+
+    public static LocalisableString ModManiaRandom => get("mod_mania_random");
+
+    public static LocalisableString ModManiaClassicName => get("mod_mania_classic_name");
+
+    public static LocalisableString ModManiaClassicAcronym => get("mod_mania_classic_acronym");
+
+    public static LocalisableString ModManiaClassic => get("mod_mania_classic");
+
+    public static LocalisableString ModManiaDifficultyAdjustName => get("mod_mania_difficulty_adjust_name");
+
+    public static LocalisableString ModManiaDifficultyAdjustAcronym => get("mod_mania_difficulty_adjust_acronym");
+
+    public static LocalisableString ModManiaDifficultyAdjust => get("mod_mania_difficulty_adjust");
+
     public static LocalisableString ModMirror => get("mod_mirror");
 
     public static LocalisableString ModNoteRandom => get("mod_note_random");

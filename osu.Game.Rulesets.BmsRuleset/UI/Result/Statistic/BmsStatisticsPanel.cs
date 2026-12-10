@@ -13,6 +13,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Judgement;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Replays;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.Localisation;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -39,6 +40,7 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
     private double? chartsVisibleSince;
     private Drawable? unavailableMessage;
     private bool unavailableTransitionStarted;
+    private bool loadCompleted;
 
     [Resolved]
     protected BeatmapManager Beatmaps { get; private set; } = null!;
@@ -62,8 +64,22 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
 
     protected virtual async Task<BmsResultStatisticsData?> LoadStatisticsAsync(ScoreInfo score, CancellationToken cancellationToken)
     {
+        if (BmsLocalScores.IsManiaPlaybackRequest(score))
+            return await BmsManiaScoreProjection.LoadAsync(score, scores, Beatmaps, cancellationToken).ConfigureAwait(false);
+
         var replay = await LoadReplayAsync(score, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Result navigation may clone the projected ScoreInfo and lose its in-memory marker.
+        // The restored replay still carries the original ruleset, which identifies Mania scores.
+        if (replay.ScoreInfo.Ruleset.OnlineID == 3
+            && replay.ScoreInfo.BeatmapInfo != null
+            && BmsLocalScores.ForPlayback(replay.ScoreInfo, score.Ruleset) is { } maniaPlaybackScore
+            && BmsLocalScores.IsManiaPlaybackRequest(maniaPlaybackScore))
+        {
+            return await BmsManiaScoreProjection.LoadAsync(maniaPlaybackScore, scores, Beatmaps, cancellationToken).ConfigureAwait(false);
+        }
+
         var workingBeatmap = Beatmaps.GetWorkingBeatmap(score.BeatmapInfo);
         return await Task.Run(() =>
         {
@@ -78,6 +94,7 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
     private void populate(ValueChangedEvent<ScoreInfo?> change)
     {
         CancelLoading();
+        loadCompleted = false;
         content.Clear();
         statistics = null;
         overview?.Clear();
@@ -85,7 +102,8 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
         if (change.NewValue is not { } score)
             return;
 
-        overview?.Child = new BmsResultOverview(score);
+        if (!BmsLocalScores.IsManiaPlaybackRequest(score))
+            overview?.Child = new BmsResultOverview(score);
 
         content.Child = statistics = new BmsResultStatisticsGrid();
         var cancellation = loadCancellation = new CancellationTokenSource();
@@ -99,17 +117,30 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
             var data = await LoadStatisticsAsync(score, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
+            var isManiaProjection = BmsLocalScores.IsManiaPlaybackRequest(score);
+            if (isManiaProjection && data?.ProjectedScore == null)
+                data = null;
+
             Schedule(() =>
             {
                 if (IsDisposed || cancellationToken.IsCancellationRequested)
                     return;
 
-                if (overview?.Child is BmsResultOverview resultOverview)
-                    resultOverview.SetScore(score, data?.HitEvents);
+                var displayedScore = isManiaProjection
+                    ? data?.ProjectedScore
+                    : score;
 
-                if (data != null)
+                if (displayedScore != null)
                 {
-                    statistics!.SetData(data, score);
+                    if (overview?.Children.FirstOrDefault() is BmsResultOverview resultOverview)
+                        resultOverview.SetScore(displayedScore, data?.HitEvents);
+                    else if (overview != null)
+                        overview.Child = new BmsResultOverview(displayedScore);
+                }
+
+                if (data != null && displayedScore != null)
+                {
+                    statistics!.SetData(data, displayedScore);
                     StatisticsLoaded?.Invoke(data.HitEvents);
                 }
                 else
@@ -133,6 +164,8 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
                             new ReplayDownloadButton(score) { Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre },
                         ],
                     }, cancellationToken);
+
+                loadCompleted = true;
             });
         }
         catch (OperationCanceledException)
@@ -155,6 +188,7 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
                     TextAnchor = Anchor.Centre,
                     Text = BmsStrings.ResultStatisticsUnavailable,
                 }, cancellationToken);
+                loadCompleted = true;
             });
         }
     }
@@ -217,6 +251,12 @@ internal partial class BmsStatisticsPanel : VisibilityContainer
         unavailableMessage?.Dispose();
         unavailableMessage = null;
         unavailableTransitionStarted = false;
+    }
+
+    internal void ReloadIfIncomplete()
+    {
+        if (!loadCompleted && Score.Value != null)
+            Score.TriggerChange();
     }
 
     protected override void Dispose(bool isDisposing)
