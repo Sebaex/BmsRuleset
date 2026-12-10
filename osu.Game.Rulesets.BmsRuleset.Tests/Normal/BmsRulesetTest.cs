@@ -436,7 +436,7 @@ public class BmsRulesetTest
         {
             TotalObjectCount = 200,
         };
-        var expectedTotal = BmsGaugeCalculator.CalculateDefaultTotal(beatmapInfo.TotalObjectCount);
+        var expectedTotal = beatmapInfo.TotalObjectCount * 0.225;
         var adjustedDifficulty = ruleset.GetAdjustedDisplayDifficulty(beatmapInfo, Array.Empty<Mod>());
         var attributes = ruleset.GetBeatmapAttributesForDisplay(beatmapInfo, Array.Empty<Mod>()).ToArray();
         var rank = attributes.Single(attribute => attribute.Acronym == "RK");

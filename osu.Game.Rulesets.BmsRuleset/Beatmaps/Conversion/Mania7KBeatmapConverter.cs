@@ -4,7 +4,6 @@ using System.Threading;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
-using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring.Gauge;
 using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Objects.Types;
 
@@ -15,6 +14,7 @@ internal sealed class Mania7KBeatmapConverter : IBmsForeignBeatmapConverter
     private const int ruleset_online_id = 3;
     private const int key_count = 7;
     private const int normal_rank = 2;
+    private const double total_per_note = 0.225;
 
     private static readonly ushort[] source_channels =
     [
@@ -60,7 +60,7 @@ internal sealed class Mania7KBeatmapConverter : IBmsForeignBeatmapConverter
     private static BmsDifficultyInfo createDifficultyInfo(int noteCount) => new()
     {
         Rank = normal_rank,
-        Total = BmsGaugeCalculator.CalculateDefaultTotal(noteCount),
+        Total = noteCount * total_per_note,
         KeyCount = BmsLayout.BME7_KEY_COLUMNS,
         LockedLongNoteMode = BmsLongNoteMode.ChargeNote,
     };

@@ -275,7 +275,7 @@ public class BmsBeatmapConversionTest
             Assert.That(converted.Difficulty.CircleSize, Is.EqualTo(BmsLayout.BME7_KEY_COLUMNS));
             Assert.That(converted.BeatmapInfo.Difficulty.CircleSize, Is.EqualTo(BmsLayout.BME7_KEY_COLUMNS));
             Assert.That(converted.Rank, Is.EqualTo(2));
-            Assert.That(converted.Total, Is.EqualTo(BmsGaugeCalculator.CalculateDefaultTotal(hitObjects.Count)).Within(0.000001));
+            Assert.That(converted.Total, Is.EqualTo(hitObjects.Count * 0.225).Within(0.000001));
             Assert.That(converted.Difficulty.OverallDifficulty, Is.EqualTo(2));
             Assert.That(converted.Difficulty.ApproachRate, Is.EqualTo(converted.Total).Within(0.000001));
             Assert.That(converted.LockedLongNoteMode, Is.EqualTo(BmsLongNoteMode.ChargeNote));
