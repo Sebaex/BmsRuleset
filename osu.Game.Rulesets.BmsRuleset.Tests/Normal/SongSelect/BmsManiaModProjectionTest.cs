@@ -26,6 +26,7 @@ public class BmsManiaModProjectionTest
             new BmsModInvert(),
             new BmsModManiaRandom { Seed = { Value = 345 } },
             new TestClassic(),
+            new ModScoreV2(),
             new BmsModManiaDifficultyAdjust(),
         };
         var score = new ScoreInfo(new BeatmapInfo(mania, new BeatmapDifficulty { CircleSize = 7 }), mania)
@@ -45,6 +46,7 @@ public class BmsManiaModProjectionTest
             typeof(BmsModInvert),
             typeof(BmsModManiaRandom),
             typeof(BmsModManiaClassic),
+            typeof(BmsModManiaScoreV2),
             typeof(BmsModManiaDifficultyAdjust),
         }));
         Assert.That(((BmsModDoubleTime)playback.Mods[2]).SpeedChange.Value, Is.EqualTo(1.25));

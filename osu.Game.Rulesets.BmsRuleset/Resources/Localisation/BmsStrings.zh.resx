@@ -250,6 +250,9 @@
   <data name="mod_mania_classic_name" xml:space="preserve"><value>经典</value></data>
   <data name="mod_mania_classic_acronym" xml:space="preserve"><value>CL</value></data>
   <data name="mod_mania_classic" xml:space="preserve"><value>保留 osu!mania Classic 标记，并使用 BMS 标准规则进行判定。</value></data>
+  <data name="mod_mania_score_v2_name" xml:space="preserve"><value>Score V2</value></data>
+  <data name="mod_mania_score_v2_acronym" xml:space="preserve"><value>SV2</value></data>
+  <data name="mod_mania_score_v2" xml:space="preserve"><value>为转换后的分数保留 osu!mania Score V2 标记。</value></data>
   <data name="mod_mania_difficulty_adjust_name" xml:space="preserve"><value>难度调整</value></data>
   <data name="mod_mania_difficulty_adjust_acronym" xml:space="preserve"><value>DA</value></data>
   <data name="mod_mania_difficulty_adjust" xml:space="preserve"><value>保留 osu!mania Difficulty Adjust 标记，并使用谱面原始难度和 BMS 标准判定。</value></data>

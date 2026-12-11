@@ -251,6 +251,9 @@
   <data name="mod_mania_classic_name" xml:space="preserve"><value>Classic</value></data>
   <data name="mod_mania_classic_acronym" xml:space="preserve"><value>CL</value></data>
   <data name="mod_mania_classic" xml:space="preserve"><value>Retains the osu!mania Classic indicator while judging with normal BMS rules.</value></data>
+  <data name="mod_mania_score_v2_name" xml:space="preserve"><value>Score V2</value></data>
+  <data name="mod_mania_score_v2_acronym" xml:space="preserve"><value>SV2</value></data>
+  <data name="mod_mania_score_v2" xml:space="preserve"><value>Retains the osu!mania Score V2 indicator for converted scores.</value></data>
   <data name="mod_mania_difficulty_adjust_name" xml:space="preserve"><value>Difficulty Adjust</value></data>
   <data name="mod_mania_difficulty_adjust_acronym" xml:space="preserve"><value>DA</value></data>
   <data name="mod_mania_difficulty_adjust" xml:space="preserve"><value>Retains the osu!mania Difficulty Adjust indicator while using the original chart difficulty and normal BMS judgement.</value></data>

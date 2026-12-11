@@ -209,6 +209,7 @@ public partial class BmsRuleset : Ruleset
             new BmsModPaused(),
             new BmsModManiaRandom(),
             new BmsModManiaClassic(),
+            new BmsModManiaScoreV2(),
             new BmsModManiaDifficultyAdjust(),
             new BmsModClassGauge(),
             new BmsModExClassGauge(),

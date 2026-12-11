@@ -862,6 +862,12 @@ public static class BmsStrings
 
     public static LocalisableString ModManiaClassic => get("mod_mania_classic");
 
+    public static LocalisableString ModManiaScoreV2Name => get("mod_mania_score_v2_name");
+
+    public static LocalisableString ModManiaScoreV2Acronym => get("mod_mania_score_v2_acronym");
+
+    public static LocalisableString ModManiaScoreV2 => get("mod_mania_score_v2");
+
     public static LocalisableString ModManiaDifficultyAdjustName => get("mod_mania_difficulty_adjust_name");
 
     public static LocalisableString ModManiaDifficultyAdjustAcronym => get("mod_mania_difficulty_adjust_acronym");

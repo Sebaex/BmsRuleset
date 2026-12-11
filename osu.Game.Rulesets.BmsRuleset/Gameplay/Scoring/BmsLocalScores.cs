@@ -159,6 +159,10 @@ internal static class BmsLocalScores
                     result.Add(new BmsModManiaClassic());
                     break;
 
+                case ModScoreV2:
+                    result.Add(new BmsModManiaScoreV2());
+                    break;
+
                 case BmsModManiaClassic:
                     result.Add(new BmsModManiaClassic());
                     break;
