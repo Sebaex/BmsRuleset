@@ -17,7 +17,7 @@ using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 
-public class BmsModInvert : Mod, IApplicableAfterBeatmapConversion, IHasSeed
+public class BmsModInvert : Mod, IApplicableAfterBeatmapConversion, IHasSeed, IAffectsBeatmapStatistics
 {
     public override string Name => "Invert";
 

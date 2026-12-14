@@ -41,21 +41,30 @@ public class BmsModForceJudge : Mod, IApplicableAfterBeatmapConversion
     [SettingSource(typeof(BmsStrings), nameof(BmsStrings.JudgeToForce), nameof(BmsStrings.JudgeToForceDescription))]
     public Bindable<BmsJudgeList> JudgeToForce { get; } = new(BmsJudgeList.Normal);
 
+    internal LocalisableString SelectedJudgeName => JudgeToForce.Value switch
+    {
+        BmsJudgeList.Easy => BmsStrings.JudgeEasy,
+        BmsJudgeList.Normal => BmsStrings.JudgeNormal,
+        BmsJudgeList.Hard => BmsStrings.JudgeHard,
+        BmsJudgeList.VHard => BmsStrings.JudgeVeryHard,
+        _ => BmsStrings.JudgeNormal,
+    };
+
+    internal int ForcedRank => JudgeToForce.Value switch
+    {
+        BmsJudgeList.Easy => 3,
+        BmsJudgeList.Normal => 2,
+        BmsJudgeList.Hard => 1,
+        BmsJudgeList.VHard => 0,
+        _ => 2,
+    };
+
     public void ApplyToBeatmap(IBeatmap beatmap)
     {
         if (beatmap is not BmsBeatmap bmsBeatmap)
             return;
 
-        var rank = JudgeToForce.Value switch
-        {
-            BmsJudgeList.Easy => 3,
-            BmsJudgeList.Normal => 2,
-            BmsJudgeList.Hard => 1,
-            BmsJudgeList.VHard => 0,
-            _ => 2,
-        };
-
-        var rate = BmsJudgementProfileProvider.RateForRank(bmsBeatmap.LayoutVariant, rank);
+        var rate = BmsJudgementProfileProvider.RateForRank(bmsBeatmap.LayoutVariant, ForcedRank);
 
         foreach (var hitObject in bmsBeatmap.HitObjects)
             hitObject.JudgementRate = rate;

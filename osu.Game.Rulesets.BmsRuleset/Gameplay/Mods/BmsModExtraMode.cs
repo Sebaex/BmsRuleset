@@ -23,7 +23,7 @@ public enum BmsExtraModeSpec
     NerfedSpec,
 }
 
-public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion
+public class BmsModExtraMode : Mod, IApplicableAfterBeatmapConversion, IAffectsBeatmapStatistics
 {
     public override string Name => "Extra Mode";
     public override string Acronym => "EXT";

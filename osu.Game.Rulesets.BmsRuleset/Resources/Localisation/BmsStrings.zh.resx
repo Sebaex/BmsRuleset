@@ -252,6 +252,9 @@
   <data name="judge_normal" xml:space="preserve"><value>普通</value></data>
   <data name="judge_hard" xml:space="preserve"><value>困难</value></data>
   <data name="judge_very_hard" xml:space="preserve"><value>极难</value></data>
+  <data name="judge_timing_name" xml:space="preserve"><value>判定严格度</value></data>
+  <data name="judge_timing_acronym" xml:space="preserve"><value>JD</value></data>
+  <data name="judge_timing_description" xml:space="preserve"><value>谱面判定区间使用 0（极易）至 4（极难）的尺度。当前判定：{0}。</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>重新排列轨道。可指定轨道顺序，或随机生成一种排列。</value></data>
   <data name="mod_mania_random_name" xml:space="preserve"><value>随机</value></data>
   <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>

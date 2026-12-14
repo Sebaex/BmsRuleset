@@ -189,7 +189,7 @@
   <data name="no_valid_table_entries" xml:space="preserve"><value>No valid entries found in difficulty table from {0}</value></data>
   <data name="refreshing_progress" xml:space="preserve"><value>Refreshing {0}/{1}...</value></data>
   <data name="exrank_description" xml:space="preserve"><value>EXRANK {0:0.##}% timing windows.</value></data>
-  <data name="rank_description" xml:space="preserve"><value>RANK {0} timing windows.</value></data>
+  <data name="rank_description" xml:space="preserve"><value>{0}</value></data>
   <data name="locked_long_note_mode" xml:space="preserve"><value>Locked long-note mode: {0}</value></data>
   <data name="locked_mode" xml:space="preserve"><value>Locked mode</value></data>
   <data name="gauge_summary" xml:space="preserve"><value>{0} gauge&#10;{1} objects, {2}</value></data>
@@ -249,10 +249,13 @@
   <data name="mod_force_judge" xml:space="preserve"><value>Overrides the chart's judgement difficulty with the selected judge profile.</value></data>
   <data name="judge_to_force" xml:space="preserve"><value>Judge</value></data>
   <data name="judge_to_force_description" xml:space="preserve"><value>The judgement profile to use for this play.</value></data>
-  <data name="judge_easy" xml:space="preserve"><value>Easy</value></data>
-  <data name="judge_normal" xml:space="preserve"><value>Normal</value></data>
-  <data name="judge_hard" xml:space="preserve"><value>Hard</value></data>
-  <data name="judge_very_hard" xml:space="preserve"><value>Very Hard</value></data>
+  <data name="judge_easy" xml:space="preserve"><value>EASY</value></data>
+  <data name="judge_normal" xml:space="preserve"><value>NORMAL</value></data>
+  <data name="judge_hard" xml:space="preserve"><value>HARD</value></data>
+  <data name="judge_very_hard" xml:space="preserve"><value>VERY HARD</value></data>
+  <data name="judge_timing_name" xml:space="preserve"><value>JUDGE</value></data>
+  <data name="judge_timing_acronym" xml:space="preserve"><value>JD</value></data>
+  <data name="judge_timing_description" xml:space="preserve"><value>Chart's timing windows use a scale from 0 (Very Easy) to 4 (Very Hard). Actual Judge: {0}.</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>Permutes lane columns. Set a custom lane order or let it generate a random permutation.</value></data>
   <data name="mod_mania_random_name" xml:space="preserve"><value>Random</value></data>
   <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>

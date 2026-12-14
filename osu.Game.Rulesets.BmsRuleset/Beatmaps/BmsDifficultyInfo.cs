@@ -97,12 +97,12 @@ public readonly struct BmsDifficultyInfo
 
         return Rank switch
         {
-            0 => "Very Hard",
-            1 => "Hard",
-            2 => "Normal",
-            3 => "Easy",
-            4 => "Very Easy",
-            _ => "Normal",
+            0 => "VERY HARD",
+            1 => "HARD",
+            2 => "NORMAL",
+            3 => "EASY",
+            4 => "VERY EASY",
+            _ => "NORMAL",
         };
     }
 

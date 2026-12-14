@@ -730,7 +730,15 @@ public static class BmsStrings
 
     public static LocalisableString ExRankDescription(double exRank) => get("exrank_description", exRank);
 
-    public static LocalisableString RankDescription(int rank) => get("rank_description", rank);
+    public static LocalisableString RankDescription(int rank) => 
+        rank switch
+        {
+            0 => "VERY HARD",
+            1 => "HARD",
+            2 => "NORMAL",
+            3 => "EASY",
+            _ => "NORMAL",
+        };
 
     public static LocalisableString LockedLongNoteMode(string mode) => get("locked_long_note_mode", mode);
 
@@ -865,6 +873,12 @@ public static class BmsStrings
     public static LocalisableString JudgeHard => get("judge_hard");
 
     public static LocalisableString JudgeVeryHard => get("judge_very_hard");
+
+    public static LocalisableString JudgeTimingName => get("judge_timing_name");
+
+    public static LocalisableString JudgeTimingAcronym => get("judge_timing_acronym");
+
+    public static LocalisableString JudgeTimingDescription(LocalisableString actualJudge) => get("judge_timing_description", actualJudge);
 
     public static LocalisableString ModLaneRandom => get("mod_lane_random");
 

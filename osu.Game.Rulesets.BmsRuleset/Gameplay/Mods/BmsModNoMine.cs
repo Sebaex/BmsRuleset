@@ -9,7 +9,7 @@ using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 
-public class BmsModNoMine : Mod, IApplicableAfterBeatmapConversion, IApplicableToScoreSelection
+public class BmsModNoMine : Mod, IApplicableAfterBeatmapConversion, IApplicableToScoreSelection, IAffectsBeatmapStatistics
 {
     public override string Name => BmsStrings.ModNoMineName.ToString();
 

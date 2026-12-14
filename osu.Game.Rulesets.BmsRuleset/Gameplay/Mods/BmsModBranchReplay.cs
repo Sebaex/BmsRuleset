@@ -11,7 +11,7 @@ using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 
-public class BmsModBranchReplay : Mod, IApplicableToBeatmapConverter
+public class BmsModBranchReplay : Mod, IApplicableToBeatmapConverter, IAffectsBeatmapStatistics
 {
     public override string Name => "BMS Branch Replay";
 

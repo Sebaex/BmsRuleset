@@ -14,7 +14,7 @@ using osu.Game.Rulesets.UI;
 
 namespace osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 
-public class BmsModHideScratch : Mod, IApplicableToDrawableRuleset<BmsHitObject>, IApplicableAfterBeatmapConversion, IApplicableToScoreSelection
+public class BmsModHideScratch : Mod, IApplicableToDrawableRuleset<BmsHitObject>, IApplicableAfterBeatmapConversion, IApplicableToScoreSelection, IAffectsBeatmapStatistics
 {
     public override string Name => "Hide Scratch";
 

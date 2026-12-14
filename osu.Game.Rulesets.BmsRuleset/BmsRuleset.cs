@@ -221,9 +221,6 @@ public partial class BmsRuleset : Ruleset
 
     #region Attributes display
 
-    /// <summary>Bar maximum for the EXRANK attribute (200% = full bar; 100% = NORMAL at midpoint).</summary>
-    private const float exrank_display_max = 200;
-
     public override BeatmapDifficulty GetAdjustedDisplayDifficulty(IBeatmapInfo beatmapInfo, IReadOnlyCollection<Mod> mods)
     {
         var adjustedDifficulty = new BeatmapDifficulty(beatmapInfo.Difficulty);
@@ -246,25 +243,31 @@ public partial class BmsRuleset : Ruleset
         var adjusted = BmsDifficultyInfo.FromOsuDifficulty(adjustedDifficulty);
         var colours = new OsuColour();
         var layout = BmsLayout.VariantFromTotalColumns(adjusted.KeyCount);
+        var forceJudge = mods.OfType<BmsModForceJudge>().FirstOrDefault();
 
-        if (adjusted.ExRank is { } exRank)
+        var adjustedRate = forceJudge != null
+            ? BmsJudgementProfileProvider.RateForRank(layout, forceJudge.ForcedRank)
+            : adjusted.ExRank is { } exRank
+                ? BmsJudgementProfileProvider.RateForExRank(layout, exRank)
+                : BmsJudgementProfileProvider.RateForRank(layout, adjusted.Rank);
+        var chartProfile = original.ExRank is { } originalExRank
+            ? BmsStrings.ExRankDescription(originalExRank)
+            : BmsStrings.RankDescription(original.Rank);
+        var actualJudge = forceJudge?.SelectedJudgeName ?? chartProfile;
+
+        yield return new RulesetBeatmapAttribute(
+            BmsStrings.JudgeTimingName,
+            BmsStrings.JudgeTimingAcronym.ToString(),
+            getJudgeTiming(original),
+            forceJudge != null ? getJudgeTiming(forceJudge.ForcedRank) : getJudgeTiming(adjusted),
+            4)
         {
-            var rate = BmsJudgementProfileProvider.RateForExRank(layout, exRank);
-            yield return new RulesetBeatmapAttribute("EXRANK", "EX", (float)original.ExRank.GetValueOrDefault(exRank), (float)exRank, exrank_display_max)
-            {
-                Description = BmsStrings.ExRankDescription(exRank),
-                AdditionalMetrics = createRankMetrics(rate, adjusted.KeyCount),
-            };
-        }
-        else
-        {
-            var rate = BmsJudgementProfileProvider.RateForRank(layout, adjusted.Rank);
-            yield return new RulesetBeatmapAttribute("RANK", "RK", original.Rank, adjusted.Rank, 4)
-            {
-                Description = BmsStrings.RankDescription(adjusted.Rank),
-                AdditionalMetrics = createRankMetrics(rate, adjusted.KeyCount),
-            };
-        }
+            Description = BmsStrings.JudgeTimingDescription(actualJudge),
+            AdditionalMetrics =
+            [
+                .. createRankMetrics(adjustedRate, adjusted.KeyCount),
+            ],
+        };
 
         if (original.LockedLongNoteMode != BmsLongNoteMode.Undefined)
         {
@@ -402,6 +405,13 @@ public partial class BmsRuleset : Ruleset
             return false;
         }
     }
+
+    private static float getJudgeTiming(BmsDifficultyInfo difficulty)
+        => difficulty.ExRank is { } exRank
+            ? (float)Math.Clamp(2 + (100 - exRank) / 50, 0, 4)
+            : getJudgeTiming(difficulty.Rank);
+
+    private static float getJudgeTiming(int rank) => 4 - Math.Clamp(rank, 0, 4);
 
     private static RulesetBeatmapAttribute.AdditionalMetric[] createTotalMetrics(
         IBeatmapInfo beatmapInfo,
