@@ -255,7 +255,7 @@
   <data name="judge_very_hard" xml:space="preserve"><value>VERY HARD</value></data>
   <data name="judge_timing_name" xml:space="preserve"><value>JUDGE</value></data>
   <data name="judge_timing_acronym" xml:space="preserve"><value>JD</value></data>
-  <data name="judge_timing_description" xml:space="preserve"><value>Chart's timing windows use a scale from 0 (Very Easy) to 4 (Very Hard). Actual Judge: {0}.</value></data>
+  <data name="judge_timing_description" xml:space="preserve"><value>Chart's timing windows adjusted to a scale from 0 (Very Easy) to 4 (Very Hard). Actual Judge: {0}.</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>Permutes lane columns. Set a custom lane order or let it generate a random permutation.</value></data>
   <data name="mod_mania_random_name" xml:space="preserve"><value>Random</value></data>
   <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>
