@@ -244,6 +244,15 @@
   <data name="mod_extra_mode" xml:space="preserve"><value>Adds notes using unused resources from the chart.</value></data>
   <data name="mod_hide_scratch" xml:space="preserve"><value>Remove scratch notes and scratch columns.</value></data>
   <data name="mod_invert" xml:space="preserve"><value>Converts each note except the last in each lane into a hold note that ends shortly before the next note.</value></data>
+  <data name="mod_force_judge_name" xml:space="preserve"><value>Force Judge</value></data>
+  <data name="mod_force_judge_acronym" xml:space="preserve"><value>JUD</value></data>
+  <data name="mod_force_judge" xml:space="preserve"><value>Overrides the chart's judgement difficulty with the selected judge profile.</value></data>
+  <data name="judge_to_force" xml:space="preserve"><value>Judge</value></data>
+  <data name="judge_to_force_description" xml:space="preserve"><value>The judgement profile to use for this play.</value></data>
+  <data name="judge_easy" xml:space="preserve"><value>Easy</value></data>
+  <data name="judge_normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="judge_hard" xml:space="preserve"><value>Hard</value></data>
+  <data name="judge_very_hard" xml:space="preserve"><value>Very Hard</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>Permutes lane columns. Set a custom lane order or let it generate a random permutation.</value></data>
   <data name="mod_mania_random_name" xml:space="preserve"><value>Random</value></data>
   <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>

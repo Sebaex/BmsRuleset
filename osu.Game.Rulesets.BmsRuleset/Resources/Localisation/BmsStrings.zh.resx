@@ -243,6 +243,15 @@
   <data name="mod_constant" xml:space="preserve"><value>禁用由 BPM 引起的滚动速度变化。</value></data>
   <data name="mod_hide_scratch" xml:space="preserve"><value>移除皿和对应轨道。</value></data>
   <data name="mod_invert" xml:space="preserve"><value>将每条轨道中除最后一个音符外的音符转换为长按音符，并在下一个音符前结束。</value></data>
+  <data name="mod_force_judge_name" xml:space="preserve"><value>强制判定</value></data>
+  <data name="mod_force_judge_acronym" xml:space="preserve"><value>JUD</value></data>
+  <data name="mod_force_judge" xml:space="preserve"><value>使用所选判定配置覆盖谱面的判定难度。</value></data>
+  <data name="judge_to_force" xml:space="preserve"><value>判定</value></data>
+  <data name="judge_to_force_description" xml:space="preserve"><value>本次游玩使用的判定配置。</value></data>
+  <data name="judge_easy" xml:space="preserve"><value>简单</value></data>
+  <data name="judge_normal" xml:space="preserve"><value>普通</value></data>
+  <data name="judge_hard" xml:space="preserve"><value>困难</value></data>
+  <data name="judge_very_hard" xml:space="preserve"><value>极难</value></data>
   <data name="mod_lane_random" xml:space="preserve"><value>重新排列轨道。可指定轨道顺序，或随机生成一种排列。</value></data>
   <data name="mod_mania_random_name" xml:space="preserve"><value>随机</value></data>
   <data name="mod_mania_random_acronym" xml:space="preserve"><value>RD</value></data>

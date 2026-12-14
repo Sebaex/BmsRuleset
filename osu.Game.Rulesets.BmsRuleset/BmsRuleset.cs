@@ -193,6 +193,7 @@ public partial class BmsRuleset : Ruleset
 
             new BmsModMirror(),
             new BmsModInvert(),
+            new BmsModForceJudge(),
         ],
         ModType.Fun =>
         [

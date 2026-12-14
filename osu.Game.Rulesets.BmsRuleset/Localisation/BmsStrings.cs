@@ -848,6 +848,24 @@ public static class BmsStrings
 
     public static LocalisableString ModInvert => get("mod_invert");
 
+    public static LocalisableString ModForceJudgeName => get("mod_force_judge_name");
+
+    public static LocalisableString ModForceJudgeAcronym => get("mod_force_judge_acronym");
+
+    public static LocalisableString ModForceJudge => get("mod_force_judge");
+
+    public static LocalisableString JudgeToForce => get("judge_to_force");
+
+    public static LocalisableString JudgeToForceDescription => get("judge_to_force_description");
+
+    public static LocalisableString JudgeEasy => get("judge_easy");
+
+    public static LocalisableString JudgeNormal => get("judge_normal");
+
+    public static LocalisableString JudgeHard => get("judge_hard");
+
+    public static LocalisableString JudgeVeryHard => get("judge_very_hard");
+
     public static LocalisableString ModLaneRandom => get("mod_lane_random");
 
     public static LocalisableString ModManiaRandomName => get("mod_mania_random_name");
