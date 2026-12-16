@@ -541,6 +541,30 @@ public partial class TestSceneBmsCourseSelect : ScreenTestScene
     }
 
     [Test]
+    public void TestClassGaugeModsHiddenOutsideCourseMode()
+    {
+        AddStep("load real song select", () => Stack.Push(songSelect = new BmsSoloSongSelect()));
+        AddUntilStep("wait for song select load", () => Stack.CurrentScreen == songSelect && songSelect.IsLoaded);
+        AddUntilStep("wait for filtering", () => !carousel.IsFiltering);
+        AddAssert("class gauge mods are not selectable in normal mod overlay", () =>
+        {
+            var classGaugeStates = songSelect.ModSelectOverlay.AllAvailableMods
+                                         .Where(state => state.Mod is BmsModClassGauge or BmsModExClassGauge or BmsModExHardClassGauge)
+                                         .ToArray();
+            return classGaugeStates.Length == 3 && classGaugeStates.All(state => !state.ValidForSelection.Value);
+        });
+        AddStep("show course mode", () => controller.ShowCourseMode());
+        AddUntilStep("course mode visible", () => controller.IsCourseMode);
+        AddAssert("class gauge mods are selectable in course mod overlay", () =>
+        {
+            var classGaugeStates = songSelect.ModSelectOverlay.AllAvailableMods
+                                         .Where(state => state.Mod is BmsModClassGauge or BmsModExClassGauge or BmsModExHardClassGauge)
+                                         .ToArray();
+            return classGaugeStates.Length == 3 && classGaugeStates.All(state => state.ValidForSelection.Value);
+        });
+    }
+
+    [Test]
     public void TestModOverlayBackDoesNotExitCourseMode()
     {
         AddStep("load real song select", () => Stack.Push(songSelect = new BmsSoloSongSelect()));

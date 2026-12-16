@@ -173,6 +173,10 @@ public partial class BmsRuleset : Ruleset
             new BmsModExHardGauge(),
             new BmsModHazardGauge(),
 
+            new BmsModClassGauge(),
+            new BmsModExClassGauge(),
+            new BmsModExHardClassGauge(),
+
             new BmsModNoGood(),
             new BmsModNoGreat(),
 
@@ -212,9 +216,6 @@ public partial class BmsRuleset : Ruleset
             new BmsModManiaClassic(),
             new BmsModManiaScoreV2(),
             new BmsModManiaDifficultyAdjust(),
-            new BmsModClassGauge(),
-            new BmsModExClassGauge(),
-            new BmsModExHardClassGauge(),
         ],
         _ => [],
     };

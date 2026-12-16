@@ -12,7 +12,7 @@ public class BmsModExClassGauge : BmsModGauge
 
     public override LocalisableString Description => GaugeDescription("EX Class");
 
-    public override ModType Type => ModType.System;
+    public override ModType Type => ModType.DifficultyIncrease;
 
     public override BmsGaugeType GaugeType => BmsGaugeType.ExClass;
 }

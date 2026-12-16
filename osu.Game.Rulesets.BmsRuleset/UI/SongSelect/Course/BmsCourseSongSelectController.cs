@@ -316,7 +316,10 @@ internal partial class BmsCourseSongSelectController : CompositeDrawable, IKeyBi
         randomButton?.Enabled.Value = false;
         modsBeforeCourseMode = initialRestoration?.Mods.ToArray()
                                ?? songSelect.Mods.Value.Where(x => x is not null).ToArray();
-        userMods = modsBeforeCourseMode.Select(mod => mod.DeepClone()).ToArray();
+        userMods = modsBeforeCourseMode
+            .Where(BmsCourseModCatalog.IsAllowed)
+            .Select(mod => mod.DeepClone())
+            .ToArray();
         lockedMods = [];
         modsAdjustedForCourse = null;
         applyModsForCourse(selectedCourse.Value);
@@ -572,6 +575,7 @@ internal partial class BmsCourseSongSelectController : CompositeDrawable, IKeyBi
             : BmsCourseSession.ResolveForbiddenModTypes(course.Constraints).ToArray();
 
         var mods = userMods
+            .Where(BmsCourseModCatalog.IsAllowed)
             .Where(mod => !forbidden.Any(type => type.IsInstanceOfType(mod)))
             .ToList();
 
@@ -585,8 +589,7 @@ internal partial class BmsCourseSongSelectController : CompositeDrawable, IKeyBi
     }
 
     /// <summary>
-    ///     Removes mods forbidden by the selected course from the mod select overlay entirely
-    ///     via <see cref="ModSelectOverlay.IsValidMod"/>.
+    ///     Restricts the shared overlay to the Course allowlist and mods required by the selected course.
     /// </summary>
     private void updateModSelectFilter(BmsCourseDefinition? course)
     {
@@ -598,9 +601,11 @@ internal partial class BmsCourseSongSelectController : CompositeDrawable, IKeyBi
             ? []
             : BmsCourseSession.ResolveForbiddenModTypes(course.Constraints).ToArray();
 
-        modSelect.IsValidMod = forbidden.Length == 0
-            ? _ => true
-            : mod => !forbidden.Any(type => type.IsInstanceOfType(mod));
+        var required = lockedMods.Select(mod => mod.GetType()).ToArray();
+
+        modSelect.IsValidMod = mod =>
+            (BmsCourseModCatalog.IsAllowed(mod) || required.Any(type => type.IsInstanceOfType(mod)))
+            && !forbidden.Any(type => type.IsInstanceOfType(mod));
     }
 
     private void setMods(IReadOnlyList<Mod> mods)
@@ -619,18 +624,22 @@ internal partial class BmsCourseSongSelectController : CompositeDrawable, IKeyBi
     private void onModsChanged(ValueChangedEvent<IReadOnlyList<Mod>> change)
     {
         cancelCourseStart();
-        if (adjustingMods || !IsCourseMode || modsAdjustedForCourse == null)
+        if (adjustingMods || !IsCourseMode)
             return;
 
-        var forbidden = BmsCourseSession.ResolveForbiddenModTypes(modsAdjustedForCourse.Constraints).ToArray();
+        var course = modsAdjustedForCourse;
+        var forbidden = course == null
+            ? []
+            : BmsCourseSession.ResolveForbiddenModTypes(course.Constraints).ToArray();
 
         userMods = change.NewValue
             .Where(mod => lockedMods.All(locked => locked.GetType() != mod.GetType()))
+            .Where(BmsCourseModCatalog.IsAllowed)
             .Select(mod => mod.DeepClone())
-            .Concat(userMods.Where(mod => forbidden.Any(type => type.IsInstanceOfType(mod))))
+            .Concat(userMods.Where(mod => BmsCourseModCatalog.IsAllowed(mod) && forbidden.Any(type => type.IsInstanceOfType(mod))))
             .ToArray();
 
-        applyModsForCourse(modsAdjustedForCourse);
+        applyModsForCourse(course);
     }
 
 }

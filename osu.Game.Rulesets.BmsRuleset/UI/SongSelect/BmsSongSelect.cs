@@ -47,6 +47,7 @@ using osu.Game.Overlays.Mods;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Conversion;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.DifficultyTable;
+using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods.Gauge;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Scoring;
 using osu.Game.Rulesets.BmsRuleset.UI.Result;
 using osu.Game.Rulesets.BmsRuleset.UI.SongSelect.Components;
@@ -350,6 +351,8 @@ public abstract partial class BmsSongSelect : ScreenWithBeatmapBackground, IKeyB
     private ModSelectOverlay createModSelectOverlay() => new UserModSelectOverlay
     {
         ShowPresets = true,
+        // Class gauges are course-only selections; course mode replaces this filter with its allowlist.
+        IsValidMod = mod => mod is not (BmsModClassGauge or BmsModExClassGauge or BmsModExHardClassGauge),
     };
 
     internal void AddCourseController(Drawable controller) => AddInternal(controller);
