@@ -13,6 +13,7 @@ using osu.Framework.Logging;
 using osu.Game.Beatmaps;
 using osu.Game.Online.API;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.BmsRuleset.Beatmaps.Conversion;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
 using osu.Game.Rulesets.BmsRuleset.Gameplay.Mods;
 using osu.Game.Rulesets.Mods;
@@ -73,6 +74,15 @@ internal static class BmsBeatmapStatisticsPatcher
         {
             countStatisticsStates.GetValue(__instance, static _ => new CountStatisticsState())
                                  .Update(workingBeatmap.BeatmapInfo.Hash, ruleset.ShortName, snapshot, affectsStatistics);
+
+            if (BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(workingBeatmap.BeatmapInfo, ruleset))
+            {
+                // Upstream calculates these statistics on a fire-and-forget task with no catch,
+                // so converting a native BMS chart for a foreign ruleset would fault the task and crash the game.
+                clearCountStatistics(__instance);
+                return false;
+            }
+
             return true;
         }
 
@@ -113,6 +123,8 @@ internal static class BmsBeatmapStatisticsPatcher
 
         if (ruleset.ShortName == Constant.SHORT_NAME)
             updateCountStatistics(__instance, workingBeatmap, ruleset, mods, cancellationToken);
+        else if (BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(workingBeatmap.BeatmapInfo, ruleset))
+            clearCountStatistics(__instance);
         else
             AccessTools.Method(difficultyDisplayType, "updateCountStatistics")?.Invoke(__instance, [cancellationToken]);
     }
@@ -215,9 +227,32 @@ internal static class BmsBeatmapStatisticsPatcher
         internal bool IsCurrent(int value) => Volatile.Read(ref generation) == value;
     }
 
+    private static void clearCountStatistics(BeatmapTitleWedge.DifficultyDisplay display)
+    {
+        if (countStatisticsDisplay?.GetValue(display) is BeatmapTitleWedge.DifficultyStatisticsDisplay statisticsDisplay)
+        {
+            statisticsDisplay.Statistics = [];
+            statisticsDisplay.FadeOut();
+        }
+    }
+
     // ReSharper disable InconsistentNaming
     private static bool prefix(WorkingBeatmap __instance, IRulesetInfo ruleset, ref IBeatmap __result)
     {
+        // Working beatmaps that bypass BmsWorkingBeatmap still pass through here;
+        // apply the same native BMS denial (see BmsForeignBeatmapConverterRegistry).
+        if (BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(__instance.BeatmapInfo, ruleset))
+        {
+            if (!calculatingTitleWedgeStatistics && !isTitleWedgeCall())
+                throw BmsForeignBeatmapConverterRegistry.CreateNativeBmsConversionDeniedException(ruleset);
+
+            __result = new BmsBeatmap
+            {
+                BeatmapInfo = __instance.BeatmapInfo.Clone(),
+            };
+            return false;
+        }
+
         if (ruleset.ShortName != Constant.SHORT_NAME || (!calculatingTitleWedgeStatistics && !isTitleWedgeCall()))
             return true;
 

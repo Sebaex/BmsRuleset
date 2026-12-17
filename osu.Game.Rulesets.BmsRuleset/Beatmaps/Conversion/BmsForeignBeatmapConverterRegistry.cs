@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using osu.Game.Beatmaps;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.UI;
 
 namespace osu.Game.Rulesets.BmsRuleset.Beatmaps.Conversion;
 
@@ -26,6 +28,16 @@ internal static class BmsForeignBeatmapConverterRegistry
                && targetRuleset.ShortName == Constant.SHORT_NAME
                && FindConverter(source) != null;
     }
+
+    // Native BMS charts are owned by BMS hit objects that foreign converters cannot interpret
+    // (they expose no position/column interfaces), so deny conversion instead of letting each
+    // target ruleset reject or silently degrade them.
+    internal static bool DeniesNativeBmsConversion(IBeatmapInfo source, IRulesetInfo target) =>
+        source.Ruleset.ShortName == Constant.SHORT_NAME
+        && target.ShortName != Constant.SHORT_NAME;
+
+    internal static BeatmapInvalidForRulesetException CreateNativeBmsConversionDeniedException(IRulesetInfo target) =>
+        new($"Native BMS charts can only be played with the BMS ruleset (requested: {target.InstantiationInfo}).");
 
     internal static IBmsForeignBeatmapConverter? FindConverter(
         IBeatmap source,

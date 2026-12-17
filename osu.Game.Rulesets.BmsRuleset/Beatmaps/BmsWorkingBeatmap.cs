@@ -9,7 +9,10 @@ using osu.Framework.Audio.Track;
 using osu.Framework.Graphics.Textures;
 using osu.Game.Beatmaps;
 using osu.Game.Models;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.BmsRuleset.Beatmaps.Conversion;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.BmsRuleset.Media.Audio.Playback;
 using osu.Game.Rulesets.BmsRuleset.Media.Audio.Preview;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
@@ -63,6 +66,17 @@ public class BmsWorkingBeatmap : WorkingBeatmap
             var panelBackgroundPaths = resolveExternalBackgroundPaths(Metadata.Source, bmsBeatmap, true);
             applyExternalBackgroundMarker(backgroundPaths.FirstOrDefault(), panelBackgroundPaths.FirstOrDefault());
         }
+    }
+
+    public override IBeatmap GetPlayableBeatmap(IRulesetInfo ruleset, IReadOnlyList<Mod> mods, CancellationToken token)
+    {
+        // Deny before any foreign converter runs (see BmsForeignBeatmapConverterRegistry).
+        // The 2-argument overload delegates here, and callers that handle
+        // BeatmapInvalidForRulesetException (player, difficulty cache) degrade gracefully.
+        if (BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(BeatmapInfo, ruleset))
+            throw BmsForeignBeatmapConverterRegistry.CreateNativeBmsConversionDeniedException(ruleset);
+
+        return base.GetPlayableBeatmap(ruleset, mods, token);
     }
 
     public override bool TryTransferTrack(WorkingBeatmap target)

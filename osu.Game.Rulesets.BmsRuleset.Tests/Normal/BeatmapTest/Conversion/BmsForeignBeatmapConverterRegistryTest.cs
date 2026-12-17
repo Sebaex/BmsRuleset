@@ -39,6 +39,38 @@ public class BmsForeignBeatmapConverterRegistryTest
         Assert.That(BmsForeignBeatmapConverterRegistry.AllowsGameplay(mania, catchRuleset, true), Is.False);
     }
 
+    [TestCase("osu", 0)]
+    [TestCase("taiko", 1)]
+    [TestCase("fruits", 2)]
+    [TestCase("mania", 3)]
+    public void TestDeniesNativeBmsConversionToForeignRulesets(string shortName, int onlineId)
+    {
+        var bmsBeatmap = new BeatmapInfo(new RulesetInfo { ShortName = Constant.SHORT_NAME, OnlineID = -1 });
+        var target = new RulesetInfo { ShortName = shortName, OnlineID = onlineId };
+
+        Assert.That(BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(bmsBeatmap, target), Is.True);
+    }
+
+    [Test]
+    public void TestDoesNotDenyNativeBmsBeatmapForBms()
+    {
+        var bmsBeatmap = new BeatmapInfo(new RulesetInfo { ShortName = Constant.SHORT_NAME, OnlineID = -1 });
+        var bms = new RulesetInfo { ShortName = Constant.SHORT_NAME, OnlineID = -1 };
+
+        Assert.That(BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(bmsBeatmap, bms), Is.False);
+    }
+
+    [Test]
+    public void TestDoesNotDenyForeignBeatmaps()
+    {
+        var maniaBeatmap = createManiaBeatmapInfo(7);
+        var mania = new RulesetInfo { ShortName = "mania", OnlineID = 3 };
+        var bms = new RulesetInfo { ShortName = Constant.SHORT_NAME, OnlineID = -1 };
+
+        Assert.That(BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(maniaBeatmap, mania), Is.False);
+        Assert.That(BmsForeignBeatmapConverterRegistry.DeniesNativeBmsConversion(maniaBeatmap, bms), Is.False);
+    }
+
     [Test]
     public void TestNoMatchReturnsNull()
     {

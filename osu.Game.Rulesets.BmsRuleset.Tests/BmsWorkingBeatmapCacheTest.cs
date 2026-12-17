@@ -11,6 +11,7 @@ using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Track;
+using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Platform;
@@ -20,13 +21,17 @@ using osu.Game.Models;
 using osu.Game.Overlays;
 using osu.Game.Rulesets.BmsRuleset.Media.Audio.Preview;
 using osu.Game.Rulesets.BmsRuleset.Beatmaps;
+using osu.Game.Rulesets.BmsRuleset.Beatmaps.Objects;
 using osu.Game.Rulesets.BmsRuleset.BmsParser;
 using osu.Game.Rulesets.BmsRuleset.IO.ResourceStore;
 using osu.Game.Rulesets.BmsRuleset.Tests.Audio;
 using osu.Game.Rulesets.BmsRuleset.Tests.Normal;
 using osu.Game.Rulesets.BmsRuleset.UI.Gameplay;
+using osu.Game.Rulesets.Objects;
+using osu.Game.Rulesets.UI;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Select;
+using osu.Game.Seasonal;
 using osu.Game.Skinning;
 using osu.Game.Tests.Visual;
 using SixLabors.ImageSharp;
@@ -92,6 +97,77 @@ public partial class BmsWorkingBeatmapCacheTest : OsuTestScene
 
         AddAssert("transfer refused", () => !source.TryTransferTrack(target));
     }
+
+    [Test]
+    public void TestNativeBmsBeatmapDeniesForeignPlayableConversion()
+    {
+        BmsWorkingBeatmap working = null!;
+
+        AddStep("create BMS working beatmap", () =>
+        {
+            var beatmapInfo = createBeatmapInfo(new BeatmapSetInfo(), string.Empty, "deny-conversion.bms");
+            var beatmap = new BmsBeatmap { HitObjects = [new BmsNote { StartTime = 1000, Column = 1 }] };
+            working = new BmsWorkingBeatmap(new StubWorkingBeatmap(audio, beatmap, beatmapInfo), audio);
+        });
+
+        AddAssert("osu! conversion denied", () => throwsBeatmapInvalid(
+            () => working.GetPlayableBeatmap(new RulesetInfo { ShortName = "osu", OnlineID = 0 }, [], CancellationToken.None)));
+        AddAssert("mania conversion denied", () => throwsBeatmapInvalid(
+            () => working.GetPlayableBeatmap(new RulesetInfo { ShortName = "mania", OnlineID = 3 }, [], CancellationToken.None)));
+        AddAssert("taiko conversion denied", () => throwsBeatmapInvalid(
+            () => working.GetPlayableBeatmap(new RulesetInfo { ShortName = "taiko", OnlineID = 1 }, [], CancellationToken.None)));
+        AddAssert("BMS conversion allowed", () =>
+            working.GetPlayableBeatmap(new BmsRuleset().RulesetInfo, [], CancellationToken.None).HitObjects.Count == 1);
+    }
+
+    private static bool throwsBeatmapInvalid(Action action)
+    {
+        try
+        {
+            action();
+            return false;
+        }
+        catch (BeatmapInvalidForRulesetException)
+        {
+            return true;
+        }
+    }
+
+    [Test]
+    public void TestSeasonalLightingSkipsNativeBmsBeatmaps()
+    {
+        MainMenuSeasonalLighting lighting = null!;
+
+        AddStep("create seasonal lighting bound to BMS beatmap", () =>
+        {
+            var beatmapInfo = createBeatmapInfo(new BeatmapSetInfo(), string.Empty, "seasonal-deny.bms");
+            var working = new BmsWorkingBeatmap(new StubWorkingBeatmap(audio, new BmsBeatmap(), beatmapInfo), audio);
+
+            lighting = new MainMenuSeasonalLighting();
+            setSeasonalField(lighting, "working", new Bindable<WorkingBeatmap>(working));
+            setSeasonalField(lighting, "osuRuleset", new RulesetInfo { ShortName = "osu", OnlineID = 0 });
+            setSeasonalField(lighting, "hitObjects", new List<HitObject> { new BmsNote() });
+        });
+
+        AddAssert("update skipped and objects cleared", () =>
+            !BmsSeasonalLightingPatcher.updateBeatmapPrefix(lighting)
+            && getSeasonalField<List<HitObject>>(lighting, "hitObjects")!.Count == 0);
+
+        AddStep("bind seasonal lighting to non-BMS beatmap", () =>
+        {
+            var beatmapInfo = new BeatmapInfo(new RulesetInfo { ShortName = "osu", OnlineID = 0 });
+            var working = new StubWorkingBeatmap(audio, new Beatmap(), beatmapInfo);
+            setSeasonalField(lighting, "working", new Bindable<WorkingBeatmap>(working));
+        });
+
+        AddAssert("update allowed for non-BMS beatmap", () => BmsSeasonalLightingPatcher.updateBeatmapPrefix(lighting));
+    }
+
+    private static void setSeasonalField(MainMenuSeasonalLighting lighting, string fieldName, object? value)
+        => typeof(MainMenuSeasonalLighting).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(lighting, value);
+
+    private static T? getSeasonalField<T>(MainMenuSeasonalLighting lighting, string fieldName)
+        => (T?)typeof(MainMenuSeasonalLighting).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lighting);
 
     [Test]
     public void TestBmsWorkingBeatmapIgnoresBeatmapSkin()

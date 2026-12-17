@@ -89,6 +89,7 @@ public partial class BmsRuleset : Ruleset
         BmsBeatmapNotificationPatcher.InstallOnce();
         BmsResultsScreenEntryPatcher.InstallOnce();
         BmsWorkingBeatmapPatcher.InstallOnce();
+        BmsSeasonalLightingPatcher.InstallOnce();
         BmsBeatmapStatisticsPatcher.InstallOnce();
         BmsFrameStatisticsPatcher.InstallOnce();
         BmsDifficultyCalculationPatcher.InstallOnce();
