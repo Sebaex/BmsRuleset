@@ -19,7 +19,6 @@ internal static class BmsCourseModCatalog
             new BmsModHalfTime(),
             new BmsModConstant(),
 
-            new BmsModClassGauge(),
             new BmsModExClassGauge(),
             new BmsModExHardClassGauge(),
             new BmsModNoGood(),
