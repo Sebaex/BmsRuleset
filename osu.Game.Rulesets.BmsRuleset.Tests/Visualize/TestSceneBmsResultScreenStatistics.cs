@@ -84,7 +84,7 @@ public partial class TestSceneBmsResultScreenStatistics : OsuManualInputManagerT
             config.SetValue(OsuSetting.UIScale, initialScale);
             InputManager.MoveMouseTo(new Vector2(-100));
             stack = new OsuScreenStack { RelativeSizeAxes = Axes.Both };
-            var backReceptor = new ScreenFooter.BackReceptor();
+            var backReceptor = new ScreenFooter.InputReceptor();
             Child = viewport = new Container
             {
                 Size = new Vector2(width, height),
